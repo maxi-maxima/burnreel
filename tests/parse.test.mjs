@@ -42,6 +42,20 @@ test('a last-usage value covers only that call in a partial transcript', () => {
   assert.equal(s.calls[0].fresh,40);
 });
 
+test('a last-only row between totals must not make the next total count everything again', () => {
+  const s = parseLog(log(snapshot(usage(100,60,8)),snapshot(undefined,usage(40,15,4)),
+    snapshot(usage(180,100,16)),snapshot(usage(180,100,16))));
+  assert.deepEqual(s.calls.map(c => c.fresh + c.cached + c.output), [108,44,44]);
+  assert.equal(s.diagnostics.duplicates,1);
+});
+
+test('a missing initial baseline cannot attribute an entire history to one later call', () => {
+  const s = parseLog(log(snapshot(undefined,usage(10,5,1)),snapshot(usage(98000,1200,1100)),
+    snapshot(usage(98020,1200,1102))));
+  assert.deepEqual(s.calls.map(c => c.fresh + c.cached + c.output), [11,22]);
+  assert.equal(s.diagnostics.resets,1);
+});
+
 test('Claude split responses keep the latest counts, include cache creation and discard contents', () => {
   const s = parseLog(log(claude('PRIVATE',1,[{type:'tool_use',name:'Read',input:{file_path:'PRIVATE'}}]),
     claude('PRIVATE',9,[{type:'text',text:'PRIVATE'}]),claude('other',3)));

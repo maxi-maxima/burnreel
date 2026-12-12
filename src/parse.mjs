@@ -64,11 +64,25 @@ function snapshot(group, info, line) {
   const last = normalize(info.last_token_usage);
   if (!current) {
     if (info.total_token_usage != null) group.invalid++;
-    group.previous = undefined;
+    // Advance a known baseline for rows that only report their last call.
+    // Otherwise the next cumulative total would include those calls again.
+    if (last && previous) {
+      group.previous = {
+        fresh: previous.fresh + last.fresh,
+        cached: previous.cached + last.cached,
+        output: previous.output + last.output
+      };
+    }
     add(group, last, line);
     return;
   }
   group.previous = current;
+  if (info.last_token_usage != null && !last) group.invalid++;
+  if (!previous && group.calls.length && !last) {
+    group.resets++;
+    group.pending = 'model';
+    return;
+  }
   let delta = current;
   if (previous) {
     delta = {
@@ -86,7 +100,6 @@ function snapshot(group, info, line) {
       if (!last) return; // Rebase the counter without attributing a full total to one call.
     }
   }
-  if (info.last_token_usage != null && !last) group.invalid++;
   add(group, last ?? delta, line);
 }
 
