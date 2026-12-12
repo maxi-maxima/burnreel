@@ -1,0 +1,8 @@
+/dist/
+/.superpowers/
+node_modules/
+__pycache__/
+*.jsonl
+*.jsonl.*
+.env*
+.DS_Store
