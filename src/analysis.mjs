@@ -55,7 +55,12 @@ export function describe(issue, calls, lang) {
   const [title, tip] = tips[lang][kind];
   const range = (a, b) => a === b ? String(a) : a + '-' + b;
   const span = '#' + range(start + 1, end + 1);
-  const lines = range(calls[start].line, calls[end].line);
+  let first = calls[start].line, last = first;
+  for (let i = start + 1; i <= end; i++) {
+    first = Math.min(first, calls[i].line);
+    last = Math.max(last, calls[i].line);
+  }
+  const lines = range(first, last);
   const reference = lang === 'zh' ? '第 ' + lines + ' 行' : (start === end ? 'line ' : 'lines ') + lines;
   const detail = kind === 'cache'
     ? percent(share(calls[start])) + ' → ' + percent(share(calls[end]))
@@ -64,11 +69,14 @@ export function describe(issue, calls, lang) {
 }
 
 export function diagnosticsText(session, lang) {
-  const {invalid, duplicates, alternate, resets} = session.diagnostics;
+  const {invalid, duplicates, alternate, resets, conflicts, alternateInvalid, alternateResets,
+    alternateConflicts} = session.diagnostics;
   const labels = lang === 'zh'
-    ? ['无效数据', '重复记录', '已忽略的备用快照', '累计计数重置']
-    : ['Invalid data', 'Duplicate records', 'Alternate snapshots ignored', 'Counter resets'];
-  return [invalid, duplicates, alternate, resets].map((n, i) => n ? labels[i] + ' × ' + n : '')
+    ? ['无效数据', '重复记录', '已忽略的备用快照', '累计计数重置', '计数冲突', '无效快照', '快照重置', '快照冲突']
+    : ['Invalid data', 'Duplicate records', 'Alternate snapshots ignored', 'Counter resets',
+      'Counter conflicts', 'Invalid snapshots', 'Snapshot resets', 'Snapshot conflicts'];
+  return [invalid, duplicates, alternate, resets, conflicts, alternateInvalid, alternateResets, alternateConflicts]
+    .map((n, i) => n ? labels[i] + ' × ' + n : '')
     .filter(Boolean).join(' · ');
 }
 

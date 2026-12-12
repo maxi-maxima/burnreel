@@ -36,7 +36,7 @@ function combine(a, b) {
 }
 
 function stream() {
-  return {calls: [], pending: 'model', seen: new Map(), duplicates: 0, invalid: 0, resets: 0};
+  return {calls: [], pending: 'model', seen: new Map(), duplicates: 0, invalid: 0, resets: 0, conflicts: 0};
 }
 
 function add(group, counts, line, key) {
@@ -57,29 +57,32 @@ function add(group, counts, line, key) {
   if (key) group.seen.set(key, call);
 }
 
+const hasUsage = value => value && (value.fresh || value.cached || value.output);
+const exceeds = (a,b) => a.fresh > b.fresh || a.cached > b.cached || a.output > b.output;
+const plus = (a,b) => ({fresh:a.fresh+b.fresh, cached:a.cached+b.cached, output:a.output+b.output});
+
 function snapshot(group, info, line) {
   if (!info) return; // Rate-limit-only update.
   const current = normalize(info.total_token_usage);
   const previous = group.previous;
-  const last = normalize(info.last_token_usage);
+  const rawLast = normalize(info.last_token_usage);
+  const last = hasUsage(rawLast) ? rawLast : null;
+  if ((!current && !rawLast) || (info.total_token_usage != null && !current)
+      || (info.last_token_usage != null && !rawLast)) group.invalid++;
   if (!current) {
-    if (info.total_token_usage != null) group.invalid++;
-    // Advance a known baseline for rows that only report their last call.
-    // Otherwise the next cumulative total would include those calls again.
-    if (last && previous) {
-      group.previous = {
-        fresh: previous.fresh + last.fresh,
-        cached: previous.cached + last.cached,
-        output: previous.output + last.output
-      };
-    }
+    if (!last) { group.pending = 'model'; return; }
+    if (previous) group.previous = plus(previous, last);
+    else group.unanchored = group.unanchored ? plus(group.unanchored, last) : last;
     add(group, last, line);
     return;
   }
   group.previous = current;
-  if (info.last_token_usage != null && !last) group.invalid++;
-  if (!previous && group.calls.length && !last) {
-    group.resets++;
+  if (!previous && group.unanchored) {
+    // Initial last-only rows bound what could be new in the first cumulative row.
+    if (!last) group.resets++;
+    else if (exceeds(plus(group.unanchored, last), current)) group.conflicts++;
+    else add(group, last, line);
+    group.unanchored = undefined;
     group.pending = 'model';
     return;
   }
@@ -97,15 +100,22 @@ function snapshot(group, info, line) {
     if (Object.values(delta).some(n => n < 0)) {
       group.resets++;
       group.pending = 'model';
-      if (!last) return; // Rebase the counter without attributing a full total to one call.
+      if (last && !exceeds(last,current)) add(group, last, line);
+      else if (last) group.conflicts++;
+      return;
     }
   }
-  add(group, last ?? delta, line);
+  if (last && exceeds(last,delta)) {
+    group.conflicts++;
+    add(group, delta, line);
+  } else {
+    add(group, last ?? delta, line);
+  }
 }
 
 function readClaude(group, row, line) {
   const {message} = row;
-  if (!message?.usage) return;
+  if (!message) return;
   let action = 'model';
   if (Array.isArray(message.content)) {
     for (const block of message.content) {
@@ -116,14 +126,24 @@ function readClaude(group, row, line) {
   const id = typeof message.id === 'string' && message.id;
   const key = id && JSON.stringify([id, typeof row.requestId === 'string' ? row.requestId : '']);
   const previous = key && group.seen.get(key);
-  if (previous && counts) {
+  if (message.usage != null && !counts) group.invalid++;
+  if (previous) previous.action = combine(previous.action, action);
+  if (!hasUsage(counts)) {
+    // A tool-only fragment can arrive before or after its usage row.
+    if (key && !previous && action !== 'model') {
+      if (group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');
+      group.seen.set(key, {action});
+    }
+    return;
+  }
+  if (previous?.line) {
     group.duplicates++;
-    previous.action = combine(previous.action, action);
-    // Streaming fragments may repeat earlier counters. Prefer the most complete observation.
     if (counts.output >= previous.output) Object.assign(previous, counts, {line});
     return;
   }
-  group.pending = action;
+  if (key && !previous && group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');
+  group.pending = previous?.action ?? action;
+  if (previous) group.seen.delete(key);
   add(group, counts, line, key);
 }
 
@@ -148,8 +168,9 @@ export function parseLog(text) {
     const p = row?.payload;
     if (row?.type === 'assistant') {
       readClaude(claude, row, line);
-    } else if (row?.type === 'response_item' && ['function_call','custom_tool_call'].includes(p?.type)) {
-      const category = actionFor(p.name, p.arguments);
+    } else if (row?.type === 'response_item' && typeof p?.type === 'string' && p.type.endsWith('_call')) {
+      const category = p.type === 'function_call' ? actionFor(p.name, p.arguments)
+        : p.type === 'custom_tool_call' && p.name === 'apply_patch' ? 'edit' : 'tool';
       for (const group of [records, snapshots]) group.pending = combine(group.pending, category);
     } else if (row?.type === 'token_usage_record') {
       const id = typeof p?.response_id === 'string' && p.response_id;
@@ -169,7 +190,11 @@ export function parseLog(text) {
     calls,
     diagnostics: {
       invalid: invalid + chosen.invalid + (chosen === snapshots ? records.invalid : 0),
-      duplicates, resets, alternate: chosen === records ? snapshots.calls.length : 0
+      duplicates, resets, conflicts: chosen.conflicts,
+      alternate: chosen === records ? snapshots.calls.length : 0,
+      alternateInvalid: chosen === records ? snapshots.invalid : 0,
+      alternateResets: chosen === records ? snapshots.resets : 0,
+      alternateConflicts: chosen === records ? snapshots.conflicts : 0
     }
   };
 }

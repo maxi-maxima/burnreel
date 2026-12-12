@@ -85,6 +85,25 @@ with sync_playwright() as p:
         page.locator('#export').click()
     report = d.value.path().read_text(encoding='utf-8')
     assert '300 tokens' in report and 'PRIVATE' not in report and 'line 2' in report
+    def snapshot(n):
+        return json.dumps(dict(type='event_msg', payload=dict(type='token_count',
+            info=dict(total_token_usage=dict(input_tokens=n, output_tokens=1)))))
+    upload(('\n'.join([snapshot(100), snapshot(-1), snapshot(20), record(0)])).encode())
+    expect(page.locator('#warnings')).to_contain_text('Invalid snapshots × 1')
+    expect(page.locator('#warnings')).to_contain_text('Snapshot resets × 1')
+    expect(page.locator('#total')).to_have_text('150')
+    page.locator('#lang').click()
+    expect(page.locator('#warnings')).to_contain_text('无效快照 × 1')
+    page.locator('#lang').click()
+    def fragment(key, tokens):
+        return json.dumps(dict(type='assistant', message=dict(id=key,
+            usage=dict(input_tokens=40, output_tokens=tokens),
+            content=[dict(type='tool_use', name='Wait')])))
+    upload(('\n'.join(fragment(k, i) for i, k in enumerate('abca'))).encode())
+    expect(page.locator('#findings')).to_contain_text('lines 2-4')
+    page.locator('#lang').click()
+    expect(page.locator('#findings')).to_contain_text('第 2-4 行')
+    page.locator('#lang').click()
     upload(b'\xff\xfe')
     expect(page.locator('#error')).to_contain_text('UTF-8')
     expect(page.locator('#source')).to_contain_text('Example')
