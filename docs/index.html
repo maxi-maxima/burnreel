@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sC6O3hKWdx7u5/ic+vibyW756YaUsnubYf0fDtvHQTQ='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152320'/%3E%3Cpath d='M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z' fill='%23c7f76f'/%3E%3C/svg%3E">
+<title>BurnReel | Token inspector for Codex and Claude Code</title>
+<style>:root {
+  color-scheme: light dark;
+  --paper:#f6f8f5; --white:#fff; --ink:#152420; --dim:#53645f; --edge:#d8dfda;
+  --hover:#edf3ee; --key:#214f3b; --tint:#dff3e6; --focus:#17765a;
+  --night:#142523; --lime:#c7f76f; --mint:#68a99b; --peach:#ffad7a;
+  --fixed:#f6faf7; --quiet:#b1c6c0; --rule:#304541; --mono:Consolas,"SFMono-Regular",monospace;
+}
+@media(prefers-color-scheme: dark) {
+  :root {
+    --paper:#0b1514; --white:#14221f; --ink:#eff7f3; --dim:#adbfba; --edge:#324742;
+    --hover:#243931; --key:#c7f76f; --tint:#243f31; --focus:#a1d369;
+  }
+}
+* {box-sizing:border-box}
+body {margin:0; background:var(--paper); color:var(--ink); font:15px/1.45 system-ui,"Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased}
+[hidden], .defs {display:none!important}
+button,a {display:inline-flex; justify-content:center; align-items:center; gap:8px; font:inherit; color:inherit;
+  font-weight:560; cursor:pointer; border:1px solid transparent; background:none; padding:0; border-radius:8px; text-decoration:none}
+button:hover:not(:disabled),a:hover {background:var(--hover)}
+button:active:not(:disabled) {transform:translateY(1px)}
+button:disabled {opacity:.42; cursor:default}
+:focus-visible {outline:3px solid var(--focus); outline-offset:2px}
+svg {width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none}
+h1,h2,p,dl,dd {margin:0}
+h1 {font-size:clamp(28px,3vw,38px); letter-spacing:-.045em; line-height:1.15; font-weight:680}
+h2 {font-size:19px; letter-spacing:-.025em; font-weight:650}
+.wrap {max-width:1224px; width:92%; margin:auto}
+.row,nav,.actions,.brand,.privacy,.meta>div,dt,#pages,.arrows {display:flex; align-items:center}
+.row {justify-content:space-between; gap:16px}
+header {border-bottom:1px solid var(--edge); background:var(--white)}
+header .row {height:68px}
+.brand {font-size:21px; font-weight:740; letter-spacing:-.05em; gap:10px}
+.brand svg {width:34px; height:34px; color:var(--night); stroke:none}
+nav {gap:12px}
+nav button,nav a {min-height:38px; min-width:39px; font-size:14px}
+nav a svg {width:23px; height:23px}
+.privacy {gap:6px; color:var(--key); border-right:1px solid var(--edge); padding-right:20px; font-size:14px; font-weight:550}
+.intro {margin:38px 0 28px}
+.sub {margin-top:8px; color:var(--dim)}
+.link {color:var(--key); text-decoration:underline; text-underline-offset:3px; font-size:14px}
+.actions {gap:10px}
+.actions button,button.primary {border-color:var(--edge); min-height:45px; padding:0 17px; white-space:nowrap; background:var(--white); font-size:14px}
+button.primary,#open {color:#14251b; background:var(--lime); border-color:#a6d652}
+button.primary:hover:not(:disabled),#open:hover {background:#b6e561}
+#error,#loading {padding:14px 16px; margin:14px 0; background:var(--tint); border-radius:8px; color:var(--ink)}
+.panel {color:var(--fixed); background:var(--night); padding:24px 32px 18px; border-radius:16px;
+  --focus:var(--lime); --hover:#2a433e}
+.meta {font-size:14px}
+.meta>div {gap:16px}
+#source {border-radius:5px; font-weight:560; padding:4px 10px; font-size:13px; background:#2d4539; color:var(--lime)}
+#count {padding-left:16px; border-left:1px solid #4c645e; color:var(--quiet)}
+#reset {color:var(--lime)}
+#warnings {color:var(--peach); margin-top:12px; font-size:14px}
+.metrics {display:grid; grid-template-columns:1.15fr 1fr 1fr .9fr; margin:24px 0 20px; padding-bottom:20px; border-bottom:1px solid var(--rule)}
+.metrics div+div {border-left:1px solid var(--rule); padding-left:clamp(8px,3.5vw,62px)}
+.metrics dt {color:var(--quiet); font-size:14px}
+dt {gap:8px}
+dd {font-variant-numeric:tabular-nums; letter-spacing:-.02em}
+.metrics dd {font-size:clamp(20px,2.6vw,34px); font-weight:570; letter-spacing:-.035em; line-height:1.25; overflow-wrap:anywhere; margin-top:4px}
+.metrics div:first-child dd {color:var(--lime)}
+dt i {width:10px; height:10px; border-radius:3px}
+.fresh {background:var(--lime)}
+.cached {background:var(--mint)}
+.output {background:var(--peach)}
+.chartHead h2 {font-size:17px}
+.switch {border-radius:8px; display:flex; padding:3px; background:#0c1b19}
+.switch button {font-size:13px; min-height:30px; color:var(--quiet); padding:0 12px; border-radius:6px}
+.switch button[aria-pressed=true] {background:#34504a; color:var(--fixed)}
+#plot {position:relative; margin:24px 0 32px; height:clamp(146px,19vh,218px); padding-left:52px; font:12px var(--mono); color:var(--quiet)}
+#scale span {position:absolute; left:0; width:100%; display:flex; gap:10px; align-items:center; transform:translateY(-50%)}
+#scale span:after {content:""; border-top:1px dashed var(--rule); position:absolute; left:52px; right:0}
+#scale span:last-child:after {border-top-style:solid; border-color:#60736f}
+#bars {display:flex; position:relative; height:100%; gap:0}
+#bars button {flex:1; max-width:75px; min-width:0; height:100%; border:none; flex-direction:column-reverse;
+  justify-content:flex-start; gap:0; position:relative; border-radius:5px; font-weight:400}
+#bars button[aria-pressed=true] {outline:1px solid var(--lime); outline-offset:2px; background:#263c33}
+#bars button:focus-visible {outline:2px solid white}
+#bars button:hover i {filter:brightness(1.16)}
+#bars i {width:70%; min-width:3px}
+#bars i:last-of-type {border-radius:3px 3px 0 0}
+#bars button span {position:absolute; top:calc(100% + 10px); color:var(--quiet)}
+#bars button[aria-pressed=true] span {color:var(--lime); font-weight:bold}
+.chartFoot {font-size:13px; color:var(--quiet); min-height:28px}
+#hint {white-space:pre-wrap; overflow-wrap:anywhere}
+.arrows,#pages {gap:8px}
+#pages button,.arrows button {width:32px; height:32px; border:1px solid var(--edge)}
+#pages button {border-color:#47655e}
+#range {font:13px var(--mono)}
+.bottom {display:grid; grid-template-columns:1.22fr 1fr; gap:40px; margin-top:26px; align-items:start}
+.bottom section {min-width:0}
+.observations {padding-top:9px}
+.observations .row {justify-content:start; gap:10px; margin:0 0 12px}
+#issueCount {background:var(--tint); color:var(--key); font:13px var(--mono); padding:3px 6px; border-radius:5px}
+#findings button {display:grid; grid-template-columns:30px 1fr auto 16px; width:100%; padding:13px 12px;
+  gap:12px; text-align:left; border-radius:0; border-bottom:1px solid var(--edge)}
+#findings button[aria-pressed=true] {background:var(--tint); border-color:transparent; border-radius:8px}
+#findings svg {height:22px; width:22px; color:var(--key)}
+#findings small {display:block; color:var(--dim); font-size:13px; font-weight:400; margin-top:2px}
+strong {font-weight:620}
+.detail {font:14px var(--mono); text-align:right}
+.chevron {font-size:20px; color:var(--key); text-align:right}
+#more {margin:12px}
+#inspect {background:var(--white); border-radius:14px; padding:20px 24px; border:1px solid var(--edge)}
+#number {font-variant-numeric:tabular-nums; color:var(--key)}
+#location,#ratio,#tip {font-size:14px; color:var(--dim)}
+#location {margin:0 0 15px}
+#callTotal {font-size:18px; letter-spacing:-.03em; font-weight:620}
+#ratio {text-align:right}
+#stack {display:flex; border-radius:4px; overflow:hidden; height:10px; margin:8px 0 12px}
+#parts {display:grid; grid-template-columns:1fr auto; font-size:14px; row-gap:5px}
+#parts dt {color:var(--dim)}
+#parts dd {text-align:right; font-family:var(--mono)}
+#parts i,#stack i {box-shadow:inset 0 0 0 1px #16322924}
+#tip {border-top:1px solid var(--edge); margin-top:14px; padding-top:12px}
+footer {font-size:13px; color:var(--dim); margin:32px 0}
+dialog {width:min(94%,500px); padding:26px; color:var(--ink); background:var(--white); border:1px solid var(--edge); border-radius:14px}
+dialog::backdrop {background:#112520a6}
+dialog p {margin:12px 0; color:var(--dim)}
+code {background:var(--paper); display:block; padding:10px; font:14px var(--mono); margin:6px 0 16px; overflow-wrap:anywhere}
+#drop {position:fixed; inset:10px; display:grid; place-items:center; text-align:center; font-weight:650; font-size:24px;
+  background:var(--white); color:var(--key); pointer-events:none; border:3px dashed var(--key); border-radius:16px}
+@media(max-width:980px) {
+  .intro {align-items:start; flex-direction:column; margin:26px 0 21px}
+  .bottom {grid-template-columns:1fr; gap:16px}
+  #pages button,.arrows button {width:40px; height:40px}
+  .panel {padding:20px 22px 14px}
+}
+@media(max-width:680px) {
+  .wrap {width:calc(100% - 28px)}
+  header .row {height:56px}
+  .brand {gap:6px; font-size:18px}
+  .brand svg {width:28px; height:28px}
+  nav {gap:5px}
+  nav a {display:none}
+  .privacy {font-size:12px; gap:4px; padding-right:8px}
+  .privacy svg {width:16px}
+  .intro {margin:20px 0}
+  .sub {font-size:14px}
+  .actions {width:100%; gap:8px}
+  .actions button {flex:1; padding:0 6px; font-size:13px; gap:5px}
+  .panel {padding:16px 14px 12px}
+  .meta {flex-wrap:wrap; gap:6px; font-size:12px}
+  .meta>div {gap:8px}
+  #source {font-size:12px; padding:4px 6px}
+  #count {padding-left:8px}
+  .metrics {grid-template-columns:1fr 1fr; gap:14px; margin:16px 0 12px; padding-bottom:14px}
+  .metrics div+div {border:none; padding:0}
+  .metrics dd {font-size:23px}
+  .metrics dt {font-size:13px}
+  .chartHead {gap:6px; flex-wrap:wrap}
+  .chartHead h2 {font-size:14px}
+  .switch button {font-size:12px; padding:0 7px; min-height:34px}
+  #plot {padding-left:39px; font-size:11px; margin-top:18px}
+  #scale span:after {left:38px}
+  #bars i {width:61%}
+  .chartFoot {gap:6px; font-size:12px}
+  #pages {gap:4px}
+  #range {font-size:11px}
+  .bottom {margin-top:14px}
+  #inspect {grid-row:1}
+  #findings button {grid-template-columns:22px 1fr 12px; gap:8px; padding:12px 8px}
+  .detail {grid-row:2; grid-column:2; text-align:left; font-size:13px}
+  #inspect {padding:16px}
+  #ratio {font-size:12px}
+  #callTotal {font-size:16px}
+}
+@media(max-width:360px) {
+  .brand {font-size:16px}
+  .privacy svg {display:none}
+  header .row {gap:4px}
+  .actions svg {display:none}
+}
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="peak" viewBox="0 0 24 24"><path d="M2 13h5l4-10 4 18 3-8h4"/></symbol>
+  <symbol id="wait" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+  <symbol id="cache" viewBox="0 0 24 24"><path d="m3 6 7 7 4-4 7 9m-7 0h7v-7"/></symbol>
+</svg>
+<header><div class="wrap row">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="currentColor"/><path d="M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z" fill="#c7f76f"/></svg>BurnReel</div>
+  <nav>
+    <span class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg><span data-t="private"></span></span>
+    <button id="lang"></button>
+    <a href="https://github.com/maxi-maxima/burnreel" target="_blank" rel="noreferrer" aria-label="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 22v-4c-4 1-4-2-6-3m14 7v-4a4 4 0 0 0-1-3c5-.6 7-6 4-10l-.1-3L15 3a15 15 0 0 0-6 0L5 2v3c-3 4-1 9.4 4 10a4 4 0 0 0-1 3"/></svg></a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div>
+      <h1 data-t="heading"></h1>
+      <div class="sub"><span data-t="intro"></span> <button class="link" id="help" data-t="find"></button></div>
+    </div>
+    <div class="actions">
+      <input type="file" id="file" accept=".jsonl" hidden>
+      <button id="open" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h7l2 2h8v3H6L3 20zm0 13h16l3-10h-3"/></svg><span data-t="open"></span></button>
+      <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-t="save"></span></button>
+    </div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <p id="loading" role="status" data-t="loading" hidden></p>
+  <div id="results">
+    <section class="panel" aria-labelledby="source">
+      <div class="meta row">
+        <div><span id="source"></span><span id="provider"></span><span id="count"></span></div>
+        <button class="link" id="reset" data-t="reset" hidden></button>
+      </div>
+      <p id="warnings" hidden></p>
+      <dl class="metrics">
+        <div><dt data-t="total"></dt><dd id="total"></dd></div>
+        <div><dt><i class="fresh"></i><span data-t="fresh"></span></dt><dd id="fresh"></dd></div>
+        <div><dt><i class="cached"></i><span data-t="cached"></span></dt><dd id="cached"></dd></div>
+        <div><dt><i class="output"></i><span data-t="output"></span></dt><dd id="output"></dd></div>
+      </dl>
+      <div class="chartHead row">
+        <h2 data-t="timeline"></h2>
+        <div class="switch">
+          <button id="all" data-t="all"></button><button id="exclude" data-t="exclude"></button>
+        </div>
+      </div>
+      <div id="plot"><div id="scale"></div><div id="bars" role="group"></div></div>
+      <div class="chartFoot row">
+        <span id="hint"></span>
+        <div id="pages" hidden><button id="prevPage"><svg><use href="#prev"/></svg></button><span id="range"></span><button id="nextPage"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </section>
+    <div class="bottom">
+      <section class="observations">
+        <div class="row"><h2 data-t="findings"></h2><span class="small" id="issueCount"></span></div>
+        <div id="findings"></div>
+        <button class="link" id="more" data-t="more" hidden></button>
+      </section>
+      <section id="inspect" aria-live="polite">
+        <div class="row"><h2><span data-t="call"></span> <span id="number"></span></h2>
+          <div class="arrows"><button id="back"><svg><use href="#prev"/></svg></button><button id="forward"><svg><use href="#next"/></svg></button></div>
+        </div>
+        <p id="location"></p>
+        <div class="row"><b id="callTotal"></b><span id="ratio"></span></div>
+        <div id="stack"></div>
+        <dl id="parts"></dl>
+        <p id="tip"></p>
+      </section>
+    </div>
+  </div>
+  <footer data-t="caution"></footer>
+</main>
+<dialog id="paths">
+  <h2 data-t="find"></h2>
+  <p data-t="formats"></p>
+  <b>Codex</b>
+  <code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>
+  <b>Claude Code</b>
+  <code>~/.claude/projects/&lt;project&gt;/*.jsonl</code>
+  <p data-t="limits"></p>
+  <button id="close" class="primary" data-t="close"></button>
+</dialog>
+<div id="drop" data-t="drop" hidden></div>
+<noscript>Enable JavaScript to inspect a session locally.</noscript>
+<script>'use strict';
+const workerText = "// This entire module also runs in an isolated browser worker. No raw fields leave it.\nconst MiB = 1024 * 1024;\nconst MAX_CALLS = 50_000;\nconst encoder = new TextEncoder();\nconst isCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 10_000_000_000;\n\nfunction normalize(raw, claude = false) {\n  if (!raw) return null;\n  const {input_tokens: input, output_tokens: output} = raw;\n  const cached = (claude ? raw.cache_read_input_tokens : raw.cached_input_tokens) ?? 0;\n  const writes = claude ? raw.cache_creation_input_tokens ?? 0 : 0;\n  if (![input, output, cached, writes].every(isCount) || (!claude && cached > input)) return null;\n  const fresh = claude ? input + writes : input - cached;\n  return {fresh, cached, output};\n}\n\nfunction actionFor(name, args) {\n  if (name === 'write_stdin') {\n    if (typeof args === 'string') {\n      try { args = JSON.parse(args); } catch { return 'shell'; }\n    }\n    return args?.chars === '' ? 'wait' : 'shell';\n  }\n  switch (name) {\n    case 'wait': case 'wait_agent': case 'Wait': return 'wait';\n    case 'Bash': case 'exec_command': case 'shell': case 'shell_command': return 'shell';\n    case 'Read': case 'Grep': case 'Glob': case 'read_file': return 'read';\n    case 'Edit': case 'Write': case 'MultiEdit': case 'apply_patch': return 'edit';\n    default: return 'tool';\n  }\n}\n\nfunction combine(a, b) {\n  if (!a || a === 'model') return b;\n  return b === 'model' || a === b ? a : 'mixed';\n}\n\nfunction stream() {\n  return {calls: [], pending: 'model', seen: new Map(), duplicates: 0, invalid: 0, resets: 0};\n}\n\nfunction add(group, counts, line, key) {\n  const action = group.pending;\n  group.pending = 'model';\n  if (!counts) {\n    group.invalid++;\n    return;\n  }\n  if (counts.fresh + counts.cached + counts.output === 0) return;\n  if (key && group.seen.has(key)) {\n    group.duplicates++;\n    return;\n  }\n  if (group.calls.length >= MAX_CALLS) throw new Error('CALL_LIMIT');\n  const call = {line, ...counts, action};\n  group.calls.push(call);\n  if (key) group.seen.set(key, call);\n}\n\nfunction snapshot(group, info, line) {\n  if (!info) return; // Rate-limit-only update.\n  const current = normalize(info.total_token_usage);\n  const previous = group.previous;\n  const last = normalize(info.last_token_usage);\n  if (!current) {\n    if (info.total_token_usage != null) group.invalid++;\n    // Advance a known baseline for rows that only report their last call.\n    // Otherwise the next cumulative total would include those calls again.\n    if (last && previous) {\n      group.previous = {\n        fresh: previous.fresh + last.fresh,\n        cached: previous.cached + last.cached,\n        output: previous.output + last.output\n      };\n    }\n    add(group, last, line);\n    return;\n  }\n  group.previous = current;\n  if (info.last_token_usage != null && !last) group.invalid++;\n  if (!previous && group.calls.length && !last) {\n    group.resets++;\n    group.pending = 'model';\n    return;\n  }\n  let delta = current;\n  if (previous) {\n    delta = {\n      fresh: current.fresh - previous.fresh,\n      cached: current.cached - previous.cached,\n      output: current.output - previous.output\n    };\n    if (Object.values(delta).every(n => n === 0)) {\n      group.duplicates++;\n      return;\n    }\n    if (Object.values(delta).some(n => n < 0)) {\n      group.resets++;\n      group.pending = 'model';\n      if (!last) return; // Rebase the counter without attributing a full total to one call.\n    }\n  }\n  add(group, last ?? delta, line);\n}\n\nfunction readClaude(group, row, line) {\n  const {message} = row;\n  if (!message?.usage) return;\n  let action = 'model';\n  if (Array.isArray(message.content)) {\n    for (const block of message.content) {\n      if (block?.type === 'tool_use') action = combine(action, actionFor(block.name, block.input));\n    }\n  }\n  const counts = normalize(message.usage, true);\n  const id = typeof message.id === 'string' && message.id;\n  const key = id && JSON.stringify([id, typeof row.requestId === 'string' ? row.requestId : '']);\n  const previous = key && group.seen.get(key);\n  if (previous && counts) {\n    group.duplicates++;\n    previous.action = combine(previous.action, action);\n    // Streaming fragments may repeat earlier counters. Prefer the most complete observation.\n    if (counts.output >= previous.output) Object.assign(previous, counts, {line});\n    return;\n  }\n  group.pending = action;\n  add(group, counts, line, key);\n}\n\nfunction parseLog(text) {\n  if (text.length > 64 * MiB || encoder.encode(text).length > 64 * MiB) throw new Error('SIZE_LIMIT');\n  const records = stream(), snapshots = stream(), claude = stream();\n  let invalid = 0, line = 0, nonempty = 0;\n  // Walking delimiters avoids allocating one array entry per newline in large files.\n  for (let start = 0; start < text.length;) {\n    const next = text.indexOf('\\n', start);\n    const end = next < 0 ? text.length : next;\n    const raw = text.slice(start, end);\n    start = end + 1;\n    line++;\n    if (raw.length > 4 * MiB || (raw.length > MiB && encoder.encode(raw).length > 4 * MiB)) {\n      throw new Error('LINE_LIMIT');\n    }\n    if (!raw.trim()) continue;\n    nonempty++;\n    let row;\n    try { row = JSON.parse(raw.trim()); } catch { invalid++; continue; }\n    const p = row?.payload;\n    if (row?.type === 'assistant') {\n      readClaude(claude, row, line);\n    } else if (row?.type === 'response_item' && ['function_call','custom_tool_call'].includes(p?.type)) {\n      const category = actionFor(p.name, p.arguments);\n      for (const group of [records, snapshots]) group.pending = combine(group.pending, category);\n    } else if (row?.type === 'token_usage_record') {\n      const id = typeof p?.response_id === 'string' && p.response_id;\n      add(records, normalize(p?.usage), line, id);\n    } else if (row?.type === 'event_msg' && p?.type === 'token_count') {\n      snapshot(snapshots, p.info, line);\n    }\n  }\n  if (!nonempty) throw new Error('EMPTY');\n  if (claude.calls.length && (records.calls.length || snapshots.calls.length)) throw new Error('MIXED');\n  const chosen = records.calls.length ? records : claude.calls.length ? claude : snapshots;\n  if (!chosen.calls.length) throw new Error('UNSUPPORTED');\n  const {calls, duplicates, resets} = chosen;\n  return {\n    provider: chosen === claude ? 'Claude Code' : 'Codex',\n    source: chosen === claude ? 'messages' : chosen === records ? 'records' : 'snapshots',\n    calls,\n    diagnostics: {\n      invalid: invalid + chosen.invalid + (chosen === snapshots ? records.invalid : 0),\n      duplicates, resets, alternate: chosen === records ? snapshots.calls.length : 0\n    }\n  };\n}\n\n// Included after the parser in a one-use worker. Never return exception details.\nself.onmessage = async ({data}) => {\n  try {\n    if (data.size > 64 * MiB) throw new Error('SIZE_LIMIT');\n    const buffer = await data.arrayBuffer();\n    let content;\n    try {\n      content = new TextDecoder('utf-8', {fatal:true}).decode(buffer);\n    } catch {\n      throw new Error('UTF8');\n    }\n    self.postMessage({session:parseLog(content)});\n  } catch (error) {\n    const allowed = ['EMPTY','UNSUPPORTED','MIXED','SIZE_LIMIT','CALL_LIMIT','LINE_LIMIT','UTF8'];\n    self.postMessage({error:allowed.includes(error.message) ? error.message : 'READ'});\n  }\n};\n";
+const sizeOf = c => c.fresh + c.output + c.cached;
+const share = c => c.cached / (c.fresh + c.cached || 1);
+const percent = ratio => Math.round(ratio * 100) + '%';
+
+function analyze({calls}) {
+  let peak = 0, run = 0, runTokens = 0;
+  const issues = [], totals = {fresh:0, cached:0, output:0, total:0};
+  calls.forEach((c, i) => {
+    const n = sizeOf(c);
+    totals.total += n;
+    totals.fresh += c.fresh;
+    totals.cached += c.cached;
+    totals.output += c.output;
+    if (n > sizeOf(calls[peak])) peak = i;
+    if (c.action === 'wait') {
+      run++;
+      runTokens += n;
+      if (calls[i + 1]?.action !== 'wait') {
+        if (run >= 3) issues.push({kind:'wait', start:i - run + 1, end:i, tokens:runTokens});
+        run = runTokens = 0;
+      }
+    }
+    const prev = calls[i - 1];
+    if (!prev) return;
+    const before = prev.fresh + prev.cached, now = c.fresh + c.cached;
+    if (Math.min(before, now) >= 4096 && now >= before / 2 && now <= before * 2
+        && share(prev) >= 0.75 && share(c) <= 0.25) {
+      issues.push({kind:'cache', start:i - 1, end:i, tokens:n});
+    }
+  });
+  issues.unshift({kind:'peak', start:peak, end:peak, tokens:sizeOf(calls[peak])});
+  return {totals, peak, issues};
+}
+
+function pageFor(length, selected, count) {
+  const start = Math.floor(selected / count) * count;
+  return [start, Math.min(length, start + count)];
+}
+
+const tips = {
+  en: {
+    peak: ['Largest call', 'Check the previous tool result and the context included in this call.'],
+    wait: ['Repeated waits', 'Check for polling. If possible, wait for completion or increase the polling interval.'],
+    cache: ['Cache share fell', 'Compare the model and the stable prefix. Cache expiry can also change this ratio.']
+  },
+  zh: {
+    peak: ['用量最高', '检查上一次工具返回的内容，以及这次请求携带的上下文。'],
+    wait: ['连续等待', '检查是否在反复查询进度。可以尝试等待完成通知，或延长每次查询的间隔。'],
+    cache: ['缓存占比下降', '对照模型和输入开头是否改变。缓存过期也可能影响占比。']
+  }
+};
+
+function describe(issue, calls, lang) {
+  const {kind, start, end, tokens} = issue;
+  const [title, tip] = tips[lang][kind];
+  const range = (a, b) => a === b ? String(a) : a + '-' + b;
+  const span = '#' + range(start + 1, end + 1);
+  const lines = range(calls[start].line, calls[end].line);
+  const reference = lang === 'zh' ? '第 ' + lines + ' 行' : (start === end ? 'line ' : 'lines ') + lines;
+  const detail = kind === 'cache'
+    ? percent(share(calls[start])) + ' → ' + percent(share(calls[end]))
+    : tokens.toLocaleString('en-US') + ' tokens';
+  return {title, tip, span, reference, detail};
+}
+
+function diagnosticsText(session, lang) {
+  const {invalid, duplicates, alternate, resets} = session.diagnostics;
+  const labels = lang === 'zh'
+    ? ['无效数据', '重复记录', '已忽略的备用快照', '累计计数重置']
+    : ['Invalid data', 'Duplicate records', 'Alternate snapshots ignored', 'Counter resets'];
+  return [invalid, duplicates, alternate, resets].map((n, i) => n ? labels[i] + ' × ' + n : '')
+    .filter(Boolean).join(' · ');
+}
+
+function markdown(session, lang) {
+  const {totals: t, issues} = analyze(session);
+  const zh = lang === 'zh';
+  const lines = ['# BurnReel', ''];
+  if (session.demo) lines.push(zh ? '**模拟示例**' : '**Synthetic example**', '');
+  const provider = session.provider === 'Claude Code' ? 'Claude Code' : 'Codex';
+  lines.push(provider + ' · ' + session.calls.length + (zh ? ' 次调用' : ' calls'), '',
+    '- ' + (zh ? '总计 ' : 'Total ') + t.total + ' tokens',
+    '- ' + (zh ? '非缓存读取输入 ' : 'Input excluding reads ') + t.fresh,
+    '- ' + (zh ? '缓存读取 ' : 'Cache reads ') + t.cached + ' (' + percent(share(t)) +
+        (zh ? ' 的输入)' : ' of input)'),
+    '- ' + (zh ? '输出 ' : 'Output ') + t.output, '', diagnosticsText(session, lang), '',
+    zh ? '## 排查线索' : '## Findings', '');
+  for (const issue of issues) {
+    const d = describe(issue, session.calls, lang);
+    lines.push('- **' + d.title + '** · ' + d.span + ' · ' + d.reference + ' · ' + d.detail, '  ' + d.tip);
+  }
+  lines.push('', zh ? '按记录统计。工具关联仅供排查，费用以实际账单为准。'
+    : 'Based on recorded usage. Tool associations are approximate. Check your provider for billing.', '');
+  return lines.join('\n');
+}
+
+// Handwritten synthetic counters. No transcript data is embedded.
+function example() {
+  const samples = [
+    [2200,0,480],[1500,2020,343],[910,3100,499],[2730,3740,742],[800,4690,267],
+    [2250,5280,1010],[1400,5560,805],[2411,7050,932],[1270,7410,610],[860,7550,360],
+    [1500,8300,369],[3120,9670,730],[2100,10310,605],[310,10720,97],[338,11040,120],
+    [370,11450,124],[309,11770,117],[2930,12510,956],[1540,13210,457],[2010,14970,820],
+    [1160,15700,505],[16030,1130,1420],[5730,13210,2510],[2070,11730,409],[1600,9730,845],
+    [3060,10540,753],[1540,11940,470],[4106,12050,1228],[6460,13750,2030],[10130,16920,2950],
+    [3250,14560,1040],[1820,14040,793],[1080,12040,430],[2810,10420,890],[930,9540,395],[780,8140,290]
+  ];
+  return {
+    demo:true, provider:'Codex', source:'records',
+    diagnostics:{invalid:0, duplicates:0, resets:0, alternate:0},
+    calls:samples.map(([fresh,cached,output], i) => ({
+      line:8 + i * 6, fresh, cached, output,
+      action:i >= 13 && i <= 16 ? 'wait' : ['read','shell','edit','model'][i % 4]
+    }))
+  };
+}
+
+const $ = id => document.getElementById(id);
+const ui = {
+  en: {
+    private:'Local only', heading:'Session breakdown',
+    intro:'Drop a Codex or Claude Code JSONL file here.', find:'Where are my logs?',
+    open:'Open JSONL', save:'Export report', loading:'Reading locally…', reset:'Clear file',
+    example:'Example session', local:'Your session', calls:' calls', total:'Total tokens',
+    fresh:'New input', cached:'Cache reads', output:'Output', timeline:'Tokens per call',
+    all:'All tokens', exclude:'Exclude reads', findings:'What to check', call:'Call',
+    hint:'Select a bar or use the arrow keys to inspect a call.', compact:'Tap a bar to inspect.',
+    prevPage:'Previous page', nextPage:'Next page', back:'Previous call', forward:'Next call',
+    readShare:' of input cached', line:'Line ', more:'Show more', close:'Got it', drop:'Drop one JSONL file',
+    caution:'Tool matches are approximate. Token counts alone cannot determine cost.',
+    limits:'One UTF-8 .jsonl file, up to 64 MiB, 4 MiB per line and 50,000 calls. Uncompress it first. New input includes cache writes. Your file stays in this tab.',
+    formats:'Look in your home folder (~). Enable hidden files in your file manager. These are the default locations.',
+    model:'Model', tool:'Tool', shell:'Shell', edit:'Edit', read:'Read', wait:'Wait', mixed:'Multiple tools',
+    defaultTip:'Compare adjacent calls to see which part of the request grew.',
+    ONE:'Choose one .jsonl file at a time.', UTF8:'Choose an uncompressed UTF-8 file.',
+    EMPTY:'The chosen file is empty.', UNSUPPORTED:'No supported usage records found. Check the file format.',
+    MIXED:'This file mixes Codex and Claude Code logs. Open a single session.',
+    SIZE_LIMIT:'File exceeds 64 MiB.', LINE_LIMIT:'A line exceeds 4 MiB.', CALL_LIMIT:'More than 50,000 calls.',
+    READ:'Could not read this file. Try a modern browser with local workers enabled.'
+  },
+  zh: {
+    private:'仅本地处理', heading:'会话用量分析',
+    intro:'拖入 Codex 或 Claude Code 的 JSONL 文件。', find:'日志在哪？',
+    open:'打开 JSONL', save:'导出报告', loading:'正在本地读取…', reset:'清除文件',
+    example:'模拟示例', local:'本地会话', calls:' 次调用', total:'Token 总量',
+    fresh:'新增输入', cached:'缓存读取', output:'输出', timeline:'每次调用的用量',
+    all:'全部', exclude:'排除缓存读取', findings:'排查线索', call:'调用',
+    hint:'点击柱子或使用左右方向键查看单次用量。', compact:'点柱子查看详情。',
+    prevPage:'上一页', nextPage:'下一页', back:'上一次调用', forward:'下一次调用',
+    readShare:' 的输入来自缓存', line:'原文件第 ', more:'显示更多', close:'知道了', drop:'拖入一个 JSONL 文件',
+    caution:'工具由相邻记录推断，实际费用请查看对应平台的账单。',
+    limits:'一次打开一个 UTF-8 编码的 .jsonl 文件。上限为 64 MiB、单行 4 MiB、50,000 次调用。请先解压。新增输入含缓存写入。文件仅在当前页面处理。',
+    formats:'在用户主目录（~）中打开下列默认路径。若看不到文件夹，请在文件管理器中开启显示隐藏文件。',
+    model:'模型', tool:'工具', shell:'终端', edit:'编辑', read:'读取', wait:'等待', mixed:'多个工具',
+    defaultTip:'对照前后两次调用，看哪一部分用量增长最多。',
+    ONE:'请一次选择一个 .jsonl 文件。', UTF8:'请选择解压后的 UTF-8 文件。',
+    EMPTY:'文件为空。', UNSUPPORTED:'未找到支持的用量记录，请检查文件格式。',
+    MIXED:'文件同时包含 Codex 和 Claude Code 的记录。请打开单个会话。',
+    SIZE_LIMIT:'文件超过 64 MiB。', LINE_LIMIT:'单行超过 4 MiB。', CALL_LIMIT:'调用超过 50,000 次。',
+    READ:'无法读取，请使用允许本地后台解析的新版浏览器。'
+  }
+};
+const keys = ['fresh', 'cached', 'output'];
+const fmt = n => n.toLocaleString('en-US');
+const mobile = matchMedia('(max-width: 680px)');
+const medium = matchMedia('(max-width: 980px)');
+const capacity = () => mobile.matches ? 10 : medium.matches ? 22 : 36;
+let lang = navigator.language.startsWith('zh') ? 'zh' : 'en';
+let data, summary, selected, activeIssue, visibleIssues, task, errorCode, exclude;
+const t = key => ui[lang][key];
+
+function node(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+
+function show(session, error = '') {
+  data = session;
+  summary = analyze(data);
+  errorCode = error;
+  visibleIssues = 5;
+  selected = summary.peak;
+  activeIssue = summary.issues[0];
+  exclude = false;
+  $('results').hidden = false;
+  $('loading').hidden = true;
+  render();
+}
+
+function render() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('lang').textContent = lang === 'zh' ? 'English' : '中文';
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+  for (const id of ['prevPage','nextPage','back','forward']) $(id).setAttribute('aria-label', t(id));
+  $('error').textContent = errorCode ? t(errorCode) + ' ' + t('example') + ' ↓' : '';
+  $('error').hidden = !errorCode;
+  if (!data) return;
+  $('source').textContent = t(data.demo ? 'example' : 'local');
+  $('reset').hidden = !!data.demo;
+  $('provider').textContent = data.provider;
+  $('count').textContent = fmt(data.calls.length) + t('calls');
+  const warnings = diagnosticsText(data, lang);
+  $('warnings').textContent = warnings;
+  $('warnings').hidden = !warnings;
+  for (const key of ['total', ...keys]) $(key).textContent = fmt(summary.totals[key]);
+  renderFindings();
+  renderPlot();
+  inspect();
+}
+
+function renderPlot() {
+  if (!data) return;
+  const {calls} = data;
+  const count = capacity(), [start, end] = pageFor(calls.length, selected, count);
+  const value = call => sizeOf(call) - (exclude ? call.cached : 0);
+  const max = Math.max(...calls.slice(start,end).map(value));
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(max || 1)) - 1);
+  const top = Math.max(4, Math.ceil(max / (4 * step)) * 4 * step);
+  const axis = n => n < 1000 ? n : new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3}).format(n);
+  $('scale').replaceChildren();
+  for (let i = 0; i <= 4; i++) {
+    const tick = node('span',axis(top * (4 - i) / 4));
+    tick.style.top = (i * 25) + '%';
+    $('scale').append(tick);
+  }
+  $('all').setAttribute('aria-pressed', !exclude);
+  $('exclude').setAttribute('aria-pressed', exclude);
+  const bars = $('bars');
+  bars.setAttribute('aria-label', t('timeline'));
+  bars.replaceChildren();
+  for (let i = start; i < end; i++) {
+    const c = calls[i], button = node('button');
+    button.title = '#' + (i + 1) + ' · ' + fmt(value(c)) + ' tokens';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', i === selected);
+    button.tabIndex = i === selected ? 0 : -1;
+    for (const key of ['cached','fresh','output']) {
+      if ((exclude && key === 'cached') || !c[key]) continue;
+      const part = node('i', undefined, key);
+      part.style.height = (c[key] * 100 / top) + '%';
+      button.append(part);
+    }
+    // Long call numbers use the caption so they cannot collide with the next bar.
+    if (end < 100 && (i === selected || ((i === start || (i + 1) % (mobile.matches ? 2 : 4) === 0) && Math.abs(i-selected) > 1)))
+      button.append(node('span', i === selected ? '#' + (i+1) : i+1));
+    button.onclick = () => select(i, undefined, true);
+    bars.append(button);
+  }
+  const current = '#' + (selected + 1) + ' · ' + fmt(value(calls[selected])) + ' tokens';
+  $('hint').textContent = current + (mobile.matches ? '' : '     ' + t('hint'));
+  $('pages').hidden = calls.length <= count;
+  $('range').textContent = (start + 1) + '-' + end;
+  $('prevPage').disabled = start === 0;
+  $('nextPage').disabled = end === calls.length;
+}
+
+function renderFindings() {
+  $('issueCount').textContent = fmt(summary.issues.length);
+  $('findings').replaceChildren();
+  for (const issue of summary.issues.slice(0,visibleIssues)) {
+    const d = describe(issue, data.calls, lang);
+    const button = node('button');
+    const label = node('span');
+    label.append(node('strong',d.title),node('small',d.span + ' · ' + d.reference));
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const use = document.createElementNS(svg.namespaceURI,'use');
+    use.setAttribute('href', '#' + issue.kind);
+    svg.setAttribute('aria-hidden','true');
+    svg.append(use);
+    button.append(svg,label,node('span',d.detail,'detail'),node('span','›','chevron'));
+    button.onclick = () => {
+      select(issue.end, issue);
+      if (medium.matches) $('inspect').scrollIntoView({block:'nearest'});
+    };
+    $('findings').append(button);
+  }
+  $('more').hidden = visibleIssues >= summary.issues.length;
+}
+
+function inspect() {
+  const c = data.calls[selected];
+  $('back').disabled = selected === 0;
+  $('forward').disabled = selected === data.calls.length - 1;
+  $('number').textContent = '#' + (selected + 1);
+  $('location').textContent = t('line') + c.line + (lang === 'zh' ? ' 行' : '') + ' · ' + t(c.action);
+  $('callTotal').textContent = fmt(sizeOf(c)) + ' tokens';
+  $('ratio').textContent = percent(share(c)) + t('readShare');
+  $('parts').replaceChildren();
+  $('stack').replaceChildren();
+  for (const key of keys) {
+    const bar = node('i', undefined, key);
+    bar.style.width = (c[key] * 100 / sizeOf(c)) + '%';
+    $('stack').append(bar);
+    const term = node('dt');
+    term.append(node('i', undefined, key), t(key));
+    $('parts').append(term,node('dd',fmt(c[key])));
+  }
+  $('tip').textContent = activeIssue ? describe(activeIssue, data.calls, lang).tip : t('defaultTip');
+  Array.from($('findings').children).forEach((btn, i) =>
+    btn.setAttribute('aria-pressed', summary.issues[i] === activeIssue));
+}
+
+function select(index, issue, focusBar) {
+  selected = Math.max(0, Math.min(data.calls.length - 1, index));
+  activeIssue = issue ?? summary.issues.find(i => i.start <= selected && selected <= i.end);
+  renderPlot();
+  inspect();
+  if (focusBar) $('bars').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+}
+
+function cancel() {
+  if (task) {
+    task.worker.terminate();
+    URL.revokeObjectURL(task.url);
+    task = null;
+  }
+}
+
+function openFiles(files) {
+  cancel();
+  const file = files[0];
+  if (files.length !== 1 || !file?.name.toLowerCase().endsWith('.jsonl')) return show(example(),'ONE');
+  if (file.size > 64 * 1024 ** 2) return show(example(),'SIZE_LIMIT');
+  data = summary = activeIssue = null;
+  errorCode = '';
+  $('results').hidden = $('error').hidden = true;
+  $('loading').hidden = false;
+  const url = URL.createObjectURL(new Blob([workerText], {type:'text/javascript'}));
+  try {
+    const worker = new Worker(url);
+    task = {worker, url};
+    const finish = ({session, error}) => {
+      if (task?.worker !== worker) return;
+      cancel();
+      show(session ?? example(), error);
+    };
+    worker.onmessage = event => finish(event.data);
+    worker.onerror = () => finish({error:'READ'});
+    worker.postMessage(file);
+  } catch {
+    URL.revokeObjectURL(url);
+    cancel();
+    show(example(),'READ');
+  }
+}
+
+$('bars').onkeydown = event => {
+  const move = {ArrowLeft:selected - 1, ArrowRight:selected + 1, Home:0, End:data.calls.length - 1};
+  if (!Object.hasOwn(move,event.key)) return;
+  event.preventDefault();
+  select(move[event.key], undefined, true);
+};
+$('back').onclick = () => select(selected - 1);
+$('forward').onclick = () => select(selected + 1);
+$('prevPage').onclick = () => select(pageFor(data.calls.length, selected, capacity())[0] - capacity());
+$('nextPage').onclick = () => select(pageFor(data.calls.length, selected, capacity())[1]);
+$('more').onclick = () => { visibleIssues += 10; renderFindings(); inspect(); };
+$('all').onclick = () => { exclude = false; renderPlot(); };
+$('exclude').onclick = () => { exclude = true; renderPlot(); };
+$('lang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; render(); };
+$('help').onclick = () => $('paths').showModal();
+$('close').onclick = () => $('paths').close();
+$('open').onclick = () => $('file').click();
+$('file').onchange = event => {
+  if (event.target.files.length) openFiles(event.target.files);
+  event.target.value = '';
+};
+$('reset').onclick = () => { cancel(); show(example()); };
+$('export').onclick = () => {
+  if (!data) return;
+  const link = node('a');
+  link.download = 'burnreel' + (data.demo ? '-example' : '') + '.md';
+  link.href = URL.createObjectURL(new Blob([markdown(data,lang)],{type:'text/markdown;charset=utf-8'}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+document.ondragover = event => {
+  event.preventDefault();
+  if (event.dataTransfer.types.includes('Files')) $('drop').hidden = false;
+};
+document.ondragleave = event => { if (!event.relatedTarget) $('drop').hidden = true; };
+document.ondrop = event => {
+  event.preventDefault();
+  $('drop').hidden = true;
+  if (event.dataTransfer.files.length) openFiles(event.dataTransfer.files);
+};
+for (const query of [mobile, medium]) query.onchange = renderPlot;
+show(example());
+</script>
+</body>
+</html>
