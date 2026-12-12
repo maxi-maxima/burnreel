@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%HASH%%'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152320'/%3E%3Cpath d='M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z' fill='%23c7f76f'/%3E%3C/svg%3E">
+<title>BurnReel | Token inspector for Codex and Claude Code</title>
+<style>%%CSS%%</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="peak" viewBox="0 0 24 24"><path d="M2 13h5l4-10 4 18 3-8h4"/></symbol>
+  <symbol id="wait" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+  <symbol id="cache" viewBox="0 0 24 24"><path d="m3 6 7 7 4-4 7 9m-7 0h7v-7"/></symbol>
+</svg>
+<header><div class="wrap row">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="currentColor"/><path d="M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z" fill="#c7f76f"/></svg>BurnReel</div>
+  <nav>
+    <span class="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8 11l3 3 5-5"/></svg><span data-t="private"></span></span>
+    <button id="lang"></button>
+    <a href="https://github.com/maxi-maxima/burnreel" target="_blank" rel="noreferrer" aria-label="GitHub"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 22v-4c-4 1-4-2-6-3m14 7v-4a4 4 0 0 0-1-3c5-.6 7-6 4-10l-.1-3L15 3a15 15 0 0 0-6 0L5 2v3c-3 4-1 9.4 4 10a4 4 0 0 0-1 3"/></svg></a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="intro row">
+    <div>
+      <h1 data-t="heading"></h1>
+      <div class="sub"><span data-t="intro"></span> <button class="link" id="help" data-t="find"></button></div>
+    </div>
+    <div class="actions">
+      <input type="file" id="file" accept=".jsonl" hidden>
+      <button id="open" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h7l2 2h8v3H6L3 20zm0 13h16l3-10h-3"/></svg><span data-t="open"></span></button>
+      <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-t="save"></span></button>
+    </div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <p id="loading" role="status" data-t="loading" hidden></p>
+  <div id="results">
+    <section class="panel" aria-labelledby="source">
+      <div class="meta row">
+        <div><span id="source"></span><span id="provider"></span><span id="count"></span></div>
+        <button class="link" id="reset" data-t="reset" hidden></button>
+      </div>
+      <p id="warnings" hidden></p>
+      <dl class="metrics">
+        <div><dt data-t="total"></dt><dd id="total"></dd></div>
+        <div><dt><i class="fresh"></i><span data-t="fresh"></span></dt><dd id="fresh"></dd></div>
+        <div><dt><i class="cached"></i><span data-t="cached"></span></dt><dd id="cached"></dd></div>
+        <div><dt><i class="output"></i><span data-t="output"></span></dt><dd id="output"></dd></div>
+      </dl>
+      <div class="chartHead row">
+        <h2 data-t="timeline"></h2>
+        <div class="switch">
+          <button id="all" data-t="all"></button><button id="exclude" data-t="exclude"></button>
+        </div>
+      </div>
+      <div id="plot"><div id="scale"></div><div id="bars" role="group"></div></div>
+      <div class="chartFoot row">
+        <span id="hint"></span>
+        <div id="pages" hidden><button id="prevPage"><svg><use href="#prev"/></svg></button><span id="range"></span><button id="nextPage"><svg><use href="#next"/></svg></button></div>
+      </div>
+    </section>
+    <div class="bottom">
+      <section class="observations">
+        <div class="row"><h2 data-t="findings"></h2><span class="small" id="issueCount"></span></div>
+        <div id="findings"></div>
+        <button class="link" id="more" data-t="more" hidden></button>
+      </section>
+      <section id="inspect" aria-live="polite">
+        <div class="row"><h2><span data-t="call"></span> <span id="number"></span></h2>
+          <div class="arrows"><button id="back"><svg><use href="#prev"/></svg></button><button id="forward"><svg><use href="#next"/></svg></button></div>
+        </div>
+        <p id="location"></p>
+        <div class="row"><b id="callTotal"></b><span id="ratio"></span></div>
+        <div id="stack"></div>
+        <dl id="parts"></dl>
+        <p id="tip"></p>
+      </section>
+    </div>
+  </div>
+  <footer data-t="caution"></footer>
+</main>
+<dialog id="paths">
+  <h2 data-t="find"></h2>
+  <p data-t="formats"></p>
+  <b>Codex</b>
+  <code>~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>
+  <b>Claude Code</b>
+  <code>~/.claude/projects/&lt;project&gt;/*.jsonl</code>
+  <p data-t="limits"></p>
+  <button id="close" class="primary" data-t="close"></button>
+</dialog>
+<div id="drop" data-t="drop" hidden></div>
+<noscript>Enable JavaScript to inspect a session locally.</noscript>
+<script>%%JS%%</script>
+</body>
+</html>
