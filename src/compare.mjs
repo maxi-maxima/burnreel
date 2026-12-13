@@ -31,18 +31,42 @@ function lower(a,b) {
     percent:Math.round(1000 * difference / Math.max(a,b,1)) / 10};
 }
 
+function reviewed(q) {
+  if (!q) return null;
+  const {defects,rework,missing,requirements} = q;
+  if (![defects,rework,missing,requirements].every(n=>Number.isSafeInteger(n) && n>=0 && n<=1000000)
+      || !requirements || missing>requirements) return null;
+  return {defects,rework,missing,requirements,omission:missing*100/requirements};
+}
+
 export function compareRuns(a,b,matched) {
   const left = summarizeRun(a), right = summarizeRun(b);
+  const qa = reviewed(a.quality), qb = reviewed(b.quality);
+  const audited = !!qa && !!qb && qa.requirements === qb.requirements;
+  const invalid = (a.quality || b.quality || a.fail || b.fail) &&
+    (!audited || (a.fail && left.pass) || (b.fail && right.pass));
+  if (audited) {
+    Object.assign(left,qa,{fail:!!a.fail});
+    Object.assign(right,qb,{fail:!!b.fail});
+  }
   const reason = left.provider !== right.provider ? 'providers'
     : left.incomplete || right.incomplete ? 'incomplete'
-    : !matched || !left.pass || !right.pass ? 'pending' : '';
-  return {left,right,reason,
+    : invalid ? 'quality'
+    : !matched || !(left.pass || left.fail) || !(right.pass || right.fail) ? 'pending'
+    : left.fail || right.fail ? 'failed' : '';
+  return {left,right,reason,audited,qualityOnly:reason==='failed',
     tokens:reason ? null : lower(left.total,right.total),
     time:!reason && left.ms && right.ms && left.manual === right.manual ? lower(left.ms,right.ms) : null};
 }
 
 const comparisonText = {
   en:{
+    quality:'Enter matching, complete quality checks for both runs.',
+    failed:'At least one delivery failed. Only quality metrics count for this pair.',
+    failedLabel:'Failed', qualityLabels:['Defects at first delivery','Rework rounds','Requirements missed at first delivery'],
+    overall:'Overall omissions',qualityCount:'Pairs with quality checks',qualityOnly:'Quality only',
+    acceptance:'Final passes', passedLabel:'Passed', qualityDetail:'Defects · rework · missed / required · final status',
+    defectTotal:'Total initial defects',reworkTotal:'Total rework rounds',
     title:'Run comparison', synthetic:'Synthetic example · not a benchmark', pending:'Confirm the same task and both results before comparing.',
     providers:'Different providers. Review the numbers separately.',
     incomplete:'Invalid rows, resets, conflicts or mixed providers. Check the files before comparing.',
@@ -54,7 +78,13 @@ const comparisonText = {
     basis:'Same task, settings and coverage confirmed'
   },
   zh:{
-    title:'会话对比', synthetic:'模拟示例 · 不代表实测结果', pending:'确认任务条件一致且双方均通过验收后，再比较结果。',
+    quality:'请完整填写两边的质量数据，并使用同一份需求清单。',
+    failed:'有交付未通过验收，本轮只比较质量，不判定用量和速度胜负。',
+    failedLabel:'未通过',qualityLabels:['首版缺陷数','返工次数','首版需求遗漏率'],
+    overall:'累计需求遗漏率',qualityCount:'质量配对数',qualityOnly:'仅质量',
+    acceptance:'最终通过',passedLabel:'通过',qualityDetail:'缺陷 · 返工 · 遗漏 / 需求总数 · 最终验收',
+    defectTotal:'首版缺陷合计',reworkTotal:'返工合计',
+    title:'会话对比', synthetic:'模拟示例 · 不代表实测结果', pending:'请确认任务条件一致，并标明双方的验收结果。',
     providers:'两组使用的工具不同，仅展示各自数据。',
     incomplete:'存在无效行、计数回退、冲突或混用工具，请先核对文件。',
     timing:'耗时不可比。请两边都填实测秒数，或使用两份时间完整的记录。',
@@ -69,6 +99,12 @@ const comparisonText = {
 const pairLabels = generic => generic ? ['A','B'] : ['Aegis','Superpowers'];
 const pairNumber = n => n.toLocaleString('en-US');
 const pairSeconds = (ms,lang) => pairNumber(ms/1000) + (lang === 'zh' ? ' 秒' : ' s');
+function auditPercent(n) {
+  if (n>0 && n<0.01) return '<0.01%';
+  if (n>99.99 && n<100) return '>99.99%';
+  return Number(n.toFixed(2))+'%';
+}
+const omissionText = x => x.missing+'/'+x.requirements+' ('+auditPercent(x.omission)+')';
 
 export function comparisonView(a,b,matched,lang,generic=false) {
   const t = comparisonText[lang], names = pairLabels(generic);
@@ -86,7 +122,8 @@ export function comparisonView(a,b,matched,lang,generic=false) {
   const output = result.reason ? [t[result.reason]] : [verdict('tokens'),verdict('time')];
   const cells = side => [side.total,side.excluding,side.fresh,side.cached,side.output,side.calls,side.waits]
     .map(pairNumber).concat([side.ms ? pairSeconds(side.ms,lang)+' · '+(side.manual?t.manual:t.span) : t.unknown,
-      String(side.files),side.provider === 'Codex' ? 'Codex' : 'Claude Code',side.pass?t.yes:t.no]);
+      String(side.files),side.provider === 'Codex' ? 'Codex' : 'Claude Code',side.pass?t.yes:side.fail?t.failedLabel:t.no])
+    .concat(result.audited ? [String(side.defects),String(side.rework),omissionText(side)] : []);
   const l = cells(result.left), r = cells(result.right);
   let next = '';
   if (!result.reason) {
@@ -102,7 +139,8 @@ export function comparisonView(a,b,matched,lang,generic=false) {
     if (gap(key)) next = zh ? '优化建议 · '+name+' 的'+cn+'多 '+pairNumber(gap(key))+' Token。'+zhTip
       : 'Next steps · '+name+' recorded '+pairNumber(gap(key))+' more '+en+'. '+enTip;
   }
-  return {names,output,next,rows:t.fields.map((label,i)=>[label,l[i],r[i]])};
+  const fields = result.audited ? [...t.fields,...t.qualityLabels] : t.fields;
+  return {names,output,next,rows:fields.map((label,i)=>[label,l[i],r[i]])};
 }
 
 export function compareMarkdown(a,b,matched,lang,generic=false,demo=false) {
@@ -135,16 +173,29 @@ function score(rounds,key) {
 
 export function seriesStats(rounds) {
   for (const r of rounds) {
-    if (!r.tokens || r.reason || !r.left.pass || !r.right.pass || r.left.incomplete || r.right.incomplete ||
+    const accepted = r.tokens && !r.reason && r.left.pass && r.right.pass;
+    const failed = r.qualityOnly && r.reason==='failed' && r.audited && !r.tokens && !r.time &&
+      [r.left,r.right].every(side=>side.pass!==side.fail) && (r.left.fail || r.right.fail);
+    if ((!accepted && !failed) || r.left.incomplete || r.right.incomplete ||
+        (r.audited && (!reviewed(r.left) || !reviewed(r.right) || r.left.requirements!==r.right.requirements)) ||
         ![r.left.total,r.right.total,r.left.excluding,r.right.excluding].every(Number.isSafeInteger))
       throw new Error('INELIGIBLE');
     if (r.left.provider !== r.right.provider || r.left.provider !== rounds[0].left.provider)
       throw new Error('PROVIDER');
   }
-  const timed = rounds.filter(r=>r.time && r.left.manual === r.right.manual);
-  return {total:score(rounds,'total'),excluding:score(rounds,'excluding'),
+  const qualified = rounds.filter(r=>!r.qualityOnly);
+  const audited = rounds.filter(r=>r.audited);
+  const timed = qualified.filter(r=>r.time && r.left.manual === r.right.manual);
+  const quality = ['left','right'].map(key=>{
+    const sum = field => audited.reduce((n,r)=>n+r[key][field],0);
+    const missing = sum('missing'), requirements = sum('requirements');
+    return {defects:sum('defects'),rework:sum('rework'),missing,requirements,omission:requirements ? missing*100/requirements : null,
+      passes:audited.filter(r=>r[key].pass).length};
+  });
+  return {total:score(qualified,'total'),excluding:score(qualified,'excluding'),quality,
+    defects:score(audited,'defects'),rework:score(audited,'rework'),omission:score(audited,'omission'),
     measured:score(timed.filter(r=>r.left.manual),'ms'),span:score(timed.filter(r=>!r.left.manual),'ms'),
-    noTime:rounds.length-timed.length};
+    noTime:qualified.length-timed.length};
 }
 
 const experimentText = {
@@ -159,7 +210,7 @@ const experimentText = {
   },
   zh:{
     title:'多轮实验汇总',saveRound:'记录本轮',seriesReport:'导出多轮报告',removeRound:'移除',
-    how:'双方通过验收后记录本轮。后续各轮请保持任务和设置一致。',count:'已记录轮数',
+    how:'确认双方验收结果后记录本轮。后续各轮请保持任务和设置一致。',count:'已记录轮数',
     scope:'胜率按胜场除以有效轮数计算。数值较小者胜，平局也计入分母。耗时只在相同计时方式下比较。',
     fields:['Token 总量','排除缓存读取','实测耗时','记录跨度'],round:'轮次',ties:'平局',
     median:'中位数',rate:'胜率',na:'无可比耗时',skipped:'耗时不可比的轮数',
@@ -170,31 +221,44 @@ const experimentText = {
 
 export function seriesView(rounds,lang,generic=false) {
   const t = experimentText[lang], names = pairLabels(generic), stats = seriesStats(rounds);
+  const copy = comparisonText[lang];
   const clock = n => (n/1000).toLocaleString('en-US',{maximumFractionDigits:4})+(lang==='zh'?' 秒':' s');
   const summary = [];
-  for (const [i,key] of ['total','excluding','measured','span'].entries()) {
+  for (const [i,key] of ['total','excluding','measured','span','defects','rework','omission'].entries()) {
     const s = stats[key];
     if (!s.n) continue;
     const cells = [0,1].map(j=>({
-      median:i<2 ? pairNumber(s.median[j]) : clock(s.median[j]),
+      median:key==='omission' ? auditPercent(s.median[j]) :
+        key==='span' || key==='measured' ? clock(s.median[j]) : pairNumber(s.median[j]),
       rate:s.rates[j]+'% ('+s.wins[j]+'/'+s.n+')'
     }));
-    summary.push({name:t.fields[i],cells,ties:s.ties});
+    summary.push({name:t.fields[i] ?? copy.qualityLabels[i-4],cells,ties:s.ties});
   }
   const details = rounds.map((r,index)=>{
-    const cell = side=>[pairNumber(side.total),pairNumber(side.excluding),r.time ? clock(side.ms) : '—'].join(' / ');
-    return [String(index+1),cell(r.left),cell(r.right),r.time ? t.fields[r.left.manual?2:3] : t.na];
+    const cell = side=>{
+      const usage = [pairNumber(side.total),pairNumber(side.excluding),r.time ? clock(side.ms) : '—'].join(' / ');
+      return r.audited ? usage+' ｜ '+[side.defects,side.rework,omissionText(side),side.pass?copy.passedLabel:copy.failedLabel].join(' · ') : usage;
+    };
+    return [String(index+1),cell(r.left),cell(r.right),r.qualityOnly?copy.qualityOnly:r.time ? t.fields[r.left.manual?2:3] : t.na];
   });
-  return {names,summary,details,note:t.skipped+' · '+stats.noTime+' / '+rounds.length};
+  const notes = stats.total.n ? [t.skipped+' · '+stats.noTime+' / '+stats.total.n] : [];
+  const count = stats.defects.n;
+  if (count) {
+    notes.push(copy.qualityCount+' '+count+'/'+rounds.length+' · '+copy.qualityOnly+' '+(rounds.length-stats.total.n));
+    stats.quality.forEach((q,i)=>notes.push([names[i],copy.defectTotal+' '+pairNumber(q.defects),
+      copy.reworkTotal+' '+pairNumber(q.rework),copy.overall+' '+omissionText(q),copy.acceptance+' '+q.passes+'/'+count].join(' · ')));
+  }
+  const detail = t.detail+(count ? ' ｜ '+copy.qualityDetail : '');
+  return {names,summary,details,note:notes.join('\n'),detail};
 }
 
 export function seriesMarkdown(rounds,lang,generic=false) {
   const t = experimentText[lang];
-  const {names,summary,details,note} = seriesView(rounds,lang,generic);
+  const {names,summary,details,note,detail} = seriesView(rounds,lang,generic);
   const table = cells=>'| '+cells.join(' | ')+' |';
-  return ['# BurnReel · '+t.title,'',t.count+' · '+rounds.length,'',t.scope,'',note,'',
+  return ['# BurnReel · '+t.title,'',t.count+' · '+rounds.length,'',t.scope,'',note.replaceAll('\n','\n\n'),'',
     table(['',...names.map(name=>name+' · '+t.median+' / '+t.rate),t.ties]),'| --- | --- | --- | --- |',
     ...summary.map(s=>table([s.name,...s.cells.map(c=>c.median+' / '+c.rate),s.ties])),
-    '',t.detail,'',table([t.round,...names,lang==='zh'?'计时方式':'Clock']),'| --- | --- | --- | --- |',
+    '',detail,'',table([t.round,...names,lang==='zh'?'计时方式':'Clock']),'| --- | --- | --- | --- |',
     ...details.map(table),''].join('\n');
 }

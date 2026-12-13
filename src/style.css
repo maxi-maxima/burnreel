@@ -57,6 +57,15 @@ input {color:inherit; font:inherit; accent-color:var(--focus)}
 input[type=checkbox] {width:17px; height:17px; flex:none; margin:0}
 input[type=number] {width:108px; padding:7px; background:var(--paper); border:1px solid var(--edge); border-radius:7px}
 .attest {margin:20px 0; align-items:baseline}
+#qualityBox {background:var(--white); border:1px solid var(--edge); border-radius:12px; margin-top:14px; padding:16px}
+#qualityPanel .sub {margin-bottom:12px; font-size:14px}
+#qualityCards {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px}
+#qualityCards fieldset {border:1px solid var(--edge); border-radius:10px; min-width:0; padding:8px 12px}
+#qualityCards legend {font-weight:650; color:var(--key); padding:0 6px}
+#qualityCards label {justify-content:space-between; flex-wrap:wrap; margin:6px 0}
+#qualityCards label:last-child {justify-content:start; margin-top:12px}
+#qualityPanel>label {flex-wrap:wrap}
+@media(max-width:780px) {#qualityCards {grid-template-columns:minmax(0,1fr)}}
 .recordBar {display:flex; gap:14px; align-items:center; margin-bottom:20px; color:var(--dim); font-size:14px}
 .recordBar button {flex:none; padding:0 14px}
 #series {margin:18px 0 24px}
@@ -70,6 +79,7 @@ input[type=number] {width:108px; padding:7px; background:var(--paper); border:1p
 .metricSide span:first-child {min-width:100px}
 .metricSide span:last-child {margin-left:auto; color:var(--quiet)}
 #seriesNote,#roundTable {font-size:14px}
+#seriesNote {white-space:pre-line; overflow-wrap:anywhere}
 #roundTable {width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
 #roundTable th,#roundTable td {padding:10px 5px; border-bottom:1px solid var(--edge); overflow-wrap:anywhere}
 #roundTable th:first-child {width:18%}

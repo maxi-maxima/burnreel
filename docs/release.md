@@ -1,17 +1,19 @@
-## BurnReel 0.3.0
+## BurnReel 0.4.0
 
-Download **burnreel-0.3.0.html**, verify it with **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.4.0.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Record each accepted pair and see medians and win rates update automatically. Review total tokens, tokens excluding cache reads and elapsed time separately.
-- Ties stay in the denominator. Measured time and log spans are separate. Missing times do not disqualify token comparisons.
-- Reusing an identical file across rounds is blocked. Remove a mistaken round or export all recorded pairs to Markdown before leaving Compare. Nothing is saved in the browser.
+- Enter reviewed first-delivery defects, rework rounds and missed requirements for each side. BurnReel calculates omission rates from the shared checklist size.
+- Compare per-round measurements, medians, wins, total defects, total rework and pooled omissions. Unmeasured pairs stay out of quality statistics.
+- Explicitly failed deliveries remain in quality reports and cannot win on tokens or time. All checks and exports stay local.
+- If a file selection fails, keep the existing comparison and review data without retyping it.
 
 ### 中文
 
-1. 在多会话对比中点“记录本轮”，自动汇总多组结果。分别查看总 Token、排除缓存读取的用量和耗时的中位数与胜率。
-2. 平局计入分母，双方均不记胜。实测耗时和记录跨度分开统计，时间缺失的轮次仍可比较用量。
-3. 跨轮拒绝重复文件，支持移除误录轮次。切换页面前请导出多轮报告，浏览器不会保存记录。
+1. 勾选“记录交付质量”，录入首版缺陷数、返工次数和遗漏需求数，按共同需求总数计算遗漏率。
+2. 查看逐轮数据、中位数、胜率、缺陷与返工合计和累计遗漏率。未测质量的配对不计入质量统计。
+3. 标为未通过的配对只参与质量统计。单轮和多轮报告均可离线导出。
+4. 导入重复文件或读取失败后，可以保留原来的对比和验收数据。
 
-下载 **burnreel-0.3.0.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.4.0.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
-[Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [配对测试卡](https://github.com/maxi-maxima/burnreel/blob/v0.3.0/docs/paired-trial.md)
+[Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)

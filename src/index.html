@@ -44,7 +44,19 @@
       <button id="compareClear" class="link" data-t="clearAll"></button>
     </div>
     <div id="runCards"></div>
+    <section id="qualityBox">
+      <label><input id="qualityToggle" type="checkbox"><strong data-t="qualityToggle"></strong></label>
+      <div id="qualityPanel" hidden>
+        <p class="sub" data-t="qualityHelp"></p>
+        <label><span data-t="requirements"></span>
+          <input type="number" id="requirements" min="1" max="1000000" inputmode="numeric">
+        </label>
+        <div id="qualityCards"></div>
+        <p id="qualityError" class="notice" role="alert" hidden data-t="qualityError"></p>
+      </div>
+    </section>
     <p id="compareError" class="notice" role="alert" hidden></p>
+    <button id="keepPair" class="link" data-t="keepPair" hidden></button>
     <p id="compareLoading" class="notice" role="status" data-t="loading" hidden></p>
     <label class="attest"><input id="matched" type="checkbox"><span data-t="matched"></span></label>
     <div class="recordBar">

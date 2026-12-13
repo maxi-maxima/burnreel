@@ -1,6 +1,6 @@
 # BurnReel
 
-**Which run used fewer tokens and which finished sooner?** Compare two runs of a task, watch a growing file or inspect one Codex or Claude Code session. Processing happens locally in the browser.
+**Which run used fewer tokens, finished sooner or needed less rework?** Compare two runs of a task, watch a growing file or inspect one Codex or Claude Code session. Processing happens locally in the browser.
 
 [Try the interactive demo](https://maxi-maxima.github.io/burnreel/) · [Download the offline HTML](https://github.com/maxi-maxima/burnreel/releases/latest) · [简体中文](README.zh-CN.md)
 
@@ -26,7 +26,7 @@ The [paired trial card in Chinese](docs/paired-trial.md) includes a reusable tas
 
 1. Start each run in a fresh session at the same revision. Keep the prompt, model, reasoning effort, permissions, input files and tests the same. Run one method at a time. Record elapsed seconds from start to the same acceptance point. Alternate the order across trials to reduce warm-cache effects.
 2. Select **Compare**. Put the Aegis main session on the left and Superpowers on the right, or use A/B labels. Add only separate child sessions whose usage is absent from the parent. Up to eight files per side. Byte-identical files are rejected. Partial copies and shared history can still overlap. Switching views clears the data.
-3. Check both outputs against the same tests and quality bar. Confirm each passing result and the matching conditions. Compare total tokens, tokens excluding reads, time and wait counts separately. The lower value is compared with the larger one. A single pair measures that trial only. Repeat and compare medians across matched trials.
+3. Check both outputs against the same tests and quality bar. If you have review results, select **Add quality checks** and fill in both sides first. Confirm final acceptance and matching conditions. Compare total tokens, tokens excluding reads, time and wait counts separately. Percentages use the larger value as the baseline.
 
 The default clock spans the first and last usable time stamps in the main file, including breaks. Parallel child durations are never summed. Supply measured seconds on both sides when the clock is missing or inconsistent. Unconfirmed results, different providers, invalid rows, resets or counting conflicts prevent a winner. Missing calls, mixed models and omitted children may still bias totals. Labels are manual. The built-in comparison is synthetic. Reports contain fixed labels and aggregate measurements.
 
@@ -34,7 +34,21 @@ The default clock spans the first and last usable time stamps in the main file, 
 
 Select **Record round** after checking both deliveries. This saves the pair in memory, resets the two inputs and updates medians and win rates. Keep the same task, provider, settings and side assignments for the whole series. An identical file cannot be counted twice. Use **Remove** to drop a mistaken pair. The example cannot enter a series.
 
-For each metric the smaller observation wins. Each side's win rate is its wins divided by all eligible pairs including ties. Each median uses that side's observations, averaging the middle two for even counts. Total tokens and tokens excluding reads use every recorded pair. Measured seconds (up to three decimal places) and log spans use separate groups. Missing or mismatched clocks skip only the time comparison. Record failures separately and report how many passed. A win rate here describes accepted pairs only.
+For each metric the smaller observation wins. Each side's win rate is its wins divided by all eligible pairs including ties. Each median uses that side's observations, averaging the middle two for even counts. Only pairs where both sides passed final acceptance count toward token and time comparisons. Measured seconds (up to three decimal places) and log spans use separate groups. Missing or mismatched clocks skip only the time comparison.
+
+### Record delivery quality
+
+Use a shared, numbered checklist and keep the first delivery for review. Supply observed counts manually. BurnReel cannot determine correctness from usage alone.
+
+| Measure | What to count |
+| --- | --- |
+| First-delivery defects | Implemented behavior that fails the specification. Count each root cause once even if several tests fail. |
+| Rework rounds | Corrected deliveries after review. Leave out failed tests during development. Include the work in both token and elapsed measurements. |
+| Omission rate | Entirely missed first-delivery requirements divided by all requirements. Keep omissions separate from defects. |
+
+Enter zero only after checking. Skip the optional section for unreviewed pairs. Mark **Failed final acceptance** on any side that still failed. Confirm matching conditions and record the pair to keep its quality measurements. Check final passes alongside the quality win rates. A delivery that was never corrected can still have zero rework.
+
+Quality summaries use only pairs with complete quality checks. They show total defects, total rework and pooled omissions (sum missed ÷ sum required) alongside per-round medians. For example, missing 1 of 4 and 0 of 6 gives a pooled rate of 10% and a median rate of 12.5%.
 
 Select **Export trials** before clearing, changing views or closing the tab. The report includes recorded rounds only. No files, hashes, timestamps or session text are exported.
 
@@ -70,6 +84,7 @@ python -m playwright install chromium
 python tests/browser.py
 python tests/workflows.py
 python tests/rounds.py
+python tests/quality.py
 ```
 
 After downloading a release, compare its SHA-256 to the digest in the same release using `Get-FileHash` on Windows or `shasum -a 256` on macOS. See [release notes](docs/release.md) and the [MIT license](LICENSE).

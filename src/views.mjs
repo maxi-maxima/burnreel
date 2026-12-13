@@ -1,4 +1,9 @@
 Object.assign(ui.en,{
+  keepPair:'Keep previous files and measurements',
+  qualityToggle:'Add quality checks (optional)',requirements:'Shared requirement count',
+  qualityHelp:'Enter reviewed figures for both runs. Count distinct first-delivery defects, returned revisions and entirely omitted requirements. A failed delivery counts only toward quality.',
+  qualityError:'Use whole numbers up to 1,000,000. Enter at least one requirement and no more omissions than requirements.',
+  Defects:'Initial defects',Rework:'Rework rounds',Missing:'Omitted requirements',Failed:'Failed final acceptance',
   sessionMode:'Session', compareMode:'Compare', liveMode:'Live watch',
   compareTitle:'Compare runs', compareIntro:'Use the same task, model, settings and starting revision.',
   tryPair:'Try example',neutral:'Use A/B labels',clearAll:'Clear all',pickRun:'Open main file',
@@ -12,6 +17,11 @@ Object.assign(ui.en,{
   swapHint:'Drop a main file here'
 });
 Object.assign(ui.zh,{
+  keepPair:'保留原来的文件和数据',
+  qualityToggle:'记录交付质量（选填）',requirements:'共同需求总数',
+  qualityHelp:'请根据验收结果填写两组数据。首版缺陷按根因去重，返工只算交付后退回修改的次数，遗漏只算整项未实现的需求。未通过的配对只比较质量。',
+  qualityError:'请输入不超过 1,000,000 的非负整数。需求总数至少为 1，遗漏数不能超过需求总数。',
+  Defects:'首版缺陷数',Rework:'返工次数',Missing:'遗漏需求数',Failed:'最终未通过验收',
   sessionMode:'会话分析',compareMode:'多会话对比',liveMode:'实时提醒',
   compareTitle:'对比两次运行',compareIntro:'用同一任务、模型、设置和起始代码，比较两边的用量和耗时。',
   tryPair:'试用示例',neutral:'使用 A/B 标签',clearAll:'全部清除',pickRun:'打开主会话',
@@ -26,8 +36,8 @@ Object.assign(ui.zh,{
 
 let mode = 'session';
 const sides = ['a','b'];
-const emptyRun = () => ({sessions:[],hashes:[]});
-let runs = [emptyRun(),emptyRun()], pairDemo = false, pairError = '', importing = false, batch = 0;
+const emptyRun = () => ({sessions:[],hashes:[],error:''});
+let runs = [emptyRun(),emptyRun()], pairDemo = false, importing = false, batch = 0;
 const rounds = [];
 
 function setupCard(k,index) {
@@ -69,7 +79,6 @@ function setupCard(k,index) {
     runs[index].sessions.splice(1);
     runs[index].hashes.splice(1);
     resetChoice(k);
-    pairError = '';
     renderPair();
   };
   controls.append(remove);
@@ -91,15 +100,44 @@ function setupCard(k,index) {
     }
     input.oninput = () => {
       if (field === 'Seconds') $(k+'Pass').checked = $('matched').checked = false;
+      if (field === 'Seconds' || input.checked) $(k+'Failed').checked = false;
       renderPair();
     };
     checks.append(wrap);
   }
   card.append(controls,checks);
   $('runCards').append(card);
+  const group = node('fieldset'), legend = node('legend');
+  legend.id = k+'QualityName';
+  group.append(legend);
+  for (const field of ['Defects','Rework','Missing','Failed']) {
+    const label = node('label'), input = node('input'), title = node('span');
+    title.dataset.t = field;
+    input.id = k+field;
+    if (field === 'Failed') {
+      input.type = 'checkbox';
+      label.append(input,title);
+    } else {
+      Object.assign(input,{type:'number',inputMode:'numeric',min:'0',max:'1000000'});
+      label.append(title,input);
+    }
+    input.oninput = () => {
+      if (field !== 'Failed') $(k+'Failed').checked = $('matched').checked = false;
+      $(k+'Pass').checked = false;
+      renderPair();
+    };
+    group.append(label);
+  }
+  $('qualityCards').append(group);
+}
+
+function resetAudit(k) {
+  $(k+'Failed').checked = false;
+  for (const key of ['Defects','Rework','Missing']) $(k+key).value = '';
 }
 
 function resetChoice(k) {
+  resetAudit(k);
   $(k+'Seconds').value = '';
   $(k+'Pass').checked = $('matched').checked = false;
 }
@@ -108,9 +146,10 @@ function clearPair(all = true) {
   if (all) rounds.length = 0;
   batch++;
   cancel();
-  pairError = '';
   pairDemo = importing = false;
   runs = [emptyRun(),emptyRun()];
+  $('qualityToggle').checked = false;
+  $('requirements').value = '';
   sides.forEach(resetChoice);
   renderPair();
 }
@@ -119,18 +158,15 @@ async function loadRun(index,files,children) {
   if (importing || mode !== 'compare') return;
   if (pairDemo) clearPair();
   const epoch = ++batch, run = runs[index];
-  resetChoice(sides[index]);
-  if (!children) runs[index] = emptyRun();
-  pairError = '';
   importing = true;
   renderPair();
   try {
     if (children && !run.sessions.length) throw 'noMain';
     if (!children && files.length !== 1) throw 'ONE';
-    const next = runs[index];
+    const next = children ? run : emptyRun();
     if (next.sessions.length + files.length > 8) throw 'fileCount';
     const pending = [];
-    const seen = new Set([...runs.flatMap(r=>r.hashes),...rounds.flatMap(r=>r.keys)]);
+    const seen = new Set([...next.hashes,...runs[1-index].hashes,...rounds.flatMap(r=>r.keys)]);
     for (const file of files) {
       const item = await readLocal(file,true);
       if (epoch !== batch) return;
@@ -138,19 +174,27 @@ async function loadRun(index,files,children) {
       seen.add(item.digest);
       pending.push({session:measureFile(item.session),digest:item.digest});
     }
+    // Keep the current measurements until the entire selection has passed validation.
+    resetChoice(sides[index]);
+    next.error = '';
+    runs[index] = next;
     for (const item of pending) {
       next.sessions.push(item.session);
       next.hashes.push(item.digest);
     }
   } catch (code) {
-    if (epoch === batch) pairError = typeof code === 'string' ? code : 'READ';
+    if (epoch === batch) run.error = typeof code === 'string' ? code : 'READ';
   } finally {
     if (epoch === batch) { importing = false; renderPair(); }
   }
 }
 
 function pairArgs() {
+  const enabled = $('qualityToggle').checked;
+  const quality = k => enabled ? {defects:$(k+'Defects').valueAsNumber,rework:$(k+'Rework').valueAsNumber,
+    missing:$(k+'Missing').valueAsNumber,requirements:$('requirements').valueAsNumber} : null;
   return [...runs.map((run,i)=>({...run,pass:$(sides[i]+'Pass').checked,
+    quality:quality(sides[i]),fail:enabled && $(sides[i]+'Failed').checked,
     seconds:$(sides[i]+'Seconds').value})), $('matched').checked,lang,pairDemo || $('generic').checked,pairDemo];
 }
 
@@ -181,23 +225,42 @@ function renderPair() {
     badSeconds ||= !input.validity.valid;
   });
   const ready = !importing && runs.every(r=>r.sessions.length);
+  const enabled = $('qualityToggle').checked;
+  $('qualityToggle').disabled = pairDemo || importing;
+  $('qualityPanel').hidden = !enabled;
+  $('requirements').disabled = importing;
+  let invalid = !$('requirements').validity.valid;
+  for (const [i,k] of sides.entries()) {
+    $(k+'QualityName').textContent = names[i];
+    for (const key of ['Defects','Rework','Missing','Failed']) {
+      const input = $(k+key);
+      input.disabled = !runs[i].sessions.length || importing;
+      invalid ||= !input.validity.valid;
+    }
+    invalid ||= $(k+'Missing').valueAsNumber > $('requirements').valueAsNumber;
+  }
+  $('qualityError').hidden = !enabled || !invalid;
   $('matched').disabled = !ready || pairDemo;
   $('compareLoading').hidden = !importing;
-  const error = badSeconds ? 'timeInvalid' : pairError;
-  $('compareError').textContent = error ? t(error) : '';
+  const pairError = importing ? '' : runs.map((r,i)=>r.error ? names[i]+' · '+t(r.error) : '').filter(Boolean).join(' / ');
+  const error = badSeconds ? t('timeInvalid') : pairError;
+  $('compareError').textContent = error;
   $('compareError').hidden = !error;
+  $('keepPair').hidden = !pairError || badSeconds || !ready;
   $('compareReport').disabled = !ready || !!error;
   $('comparison').hidden = !ready || !!error;
   $('pairTable').replaceChildren();
   $('verdict').replaceChildren();
   $('pairTip').textContent = '';
   const result = ready && !error && !pairDemo ? compareRuns(...pairArgs()) : null;
+  if (enabled && (invalid || !result?.audited)) $('compareReport').disabled = true;
   const trial = experimentText[lang];
   const different = result && rounds.length && result.left.provider !== rounds[0].left.provider;
   const unsafe = result && ![result.left.total,result.right.total].every(Number.isSafeInteger);
   $('saveRound').textContent = trial.saveRound;
-  $('saveRound').disabled = !result?.tokens || !!different || !!unsafe;
-  $('roundHint').textContent = different ? trial.different : unsafe ? trial.badNumbers : trial.how;
+  $('saveRound').disabled = !(result?.tokens || result?.qualityOnly) || !!different || !!unsafe || (enabled && invalid);
+  $('roundHint').textContent = different ? trial.different : unsafe ? trial.badNumbers :
+    result?.qualityOnly ? copy.failed : result?.reason==='quality' ? copy.quality : trial.how;
   renderSeries();
   if (!ready || error) return;
   const view = comparisonView(...pairArgs());
@@ -223,10 +286,10 @@ function renderSeries() {
   $('seriesReport').disabled = !rounds.length;
   for (const id of ['seriesSummary','seriesNote','seriesTitle','roundHead','roundRows']) $(id).replaceChildren();
   if (!rounds.length) return;
-  const {names,summary,details,note} = seriesView(rounds,lang,$('generic').checked);
+  const {names,summary,details,note,detail} = seriesView(rounds,lang,$('generic').checked);
   $('seriesTitle').textContent = t.title+' · '+rounds.length;
   $('seriesReport').textContent = t.seriesReport;
-  $('seriesNote').textContent = note+'　'+t.scope;
+  $('seriesNote').textContent = note+'\n'+t.scope;
   for (const metric of summary) {
     const block = node('section',undefined,'seriesMetric');
     const heading = node('div',undefined,'row');
@@ -239,7 +302,7 @@ function renderSeries() {
     });
     $('seriesSummary').append(block);
   }
-  $('roundCaption').textContent = t.detail;
+  $('roundCaption').textContent = detail;
   const head = node('tr');
   head.append(...[t.round,...names,''].map(title=>node('th',title)));
   $('roundHead').append(head);
@@ -249,7 +312,6 @@ function renderSeries() {
     remove.disabled = importing;
     remove.onclick = () => {
       rounds.splice(i,1);
-      if (pairError === 'repeatedFile') pairError = '';
       renderPair();
       (rows.querySelector('button') ?? $('aPrimaryButton')).focus();
     };
@@ -263,10 +325,19 @@ function renderSeries() {
 }
 
 sides.forEach(setupCard);
+$('qualityToggle').onchange = $('requirements').oninput = () => {
+  $('matched').checked = false;
+  for (const k of sides) $(k+'Pass').checked = $(k+'Failed').checked = false;
+  if (!$('qualityToggle').checked) {
+    sides.forEach(resetAudit);
+    $('requirements').value = '';
+  }
+  renderPair();
+};
 $('saveRound').onclick = () => {
   if ($('saveRound').disabled || mode !== 'compare') return;
   const result = compareRuns(...pairArgs());
-  if (!result.tokens || pairDemo || importing) return;
+  if ((!result.tokens && !result.qualityOnly) || pairDemo || importing) return;
   rounds.push({...result,keys:runs.flatMap(r=>r.hashes)});
   clearPair(false);
   $('seriesReport').focus({preventScroll:true});
@@ -276,6 +347,11 @@ $('seriesReport').onclick = () => {
   if (rounds.length) downloadReport('burnreel-trials.md',seriesMarkdown(rounds,lang,$('generic').checked));
 };
 $('compareClear').onclick = () => clearPair();
+$('keepPair').onclick = () => {
+  for (const run of runs) run.error = '';
+  renderPair();
+  $('matched').focus();
+};
 $('generic').onchange = $('matched').onchange = renderPair;
 $('compareReport').onclick = () => downloadReport('burnreel-comparison.md',compareMarkdown(...pairArgs()));
 $('compareDemo').onclick = () => {
