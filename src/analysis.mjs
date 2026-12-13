@@ -23,7 +23,8 @@ export function analyze({calls}) {
     const prev = calls[i - 1];
     if (!prev) return;
     const before = prev.fresh + prev.cached, now = c.fresh + c.cached;
-    if (Math.min(before, now) >= 4096 && now >= before / 2 && now <= before * 2
+    if (!prev.cacheUnknown && !c.cacheUnknown
+        && Math.min(before, now) >= 4096 && now >= before / 2 && now <= before * 2
         && share(prev) >= 0.75 && share(c) <= 0.25) {
       issues.push({kind:'cache', start:i - 1, end:i, tokens:n});
     }

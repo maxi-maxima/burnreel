@@ -85,9 +85,25 @@ with sync_playwright() as p:
         page.locator('#export').click()
     report = d.value.path().read_text(encoding='utf-8')
     assert '300 tokens' in report and 'PRIVATE' not in report and 'line 2' in report
-    def snapshot(n):
+    def snapshot(n, output=1, cached=0, repeat=False):
+        total = dict(input_tokens=n, output_tokens=output, cached_input_tokens=cached)
         return json.dumps(dict(type='event_msg', payload=dict(type='token_count',
-            info=dict(total_token_usage=dict(input_tokens=n, output_tokens=1)))))
+            info=dict(total_token_usage=total, last_token_usage=total if repeat else None))))
+    upload(('\n'.join([snapshot(100, 10, 60), snapshot(100, 10, 55, repeat=True),
+                       snapshot(130, 13, 70)])).encode())
+    expect(page.locator('#total')).to_have_text('143')
+    expect(page.locator('#warnings')).to_contain_text('Counter conflicts × 1')
+    page.locator('#bars button[aria-pressed=true]').focus()
+    page.keyboard.press('ArrowRight')
+    expect(page.locator('#location')).to_contain_text('Line 3')
+    expect(page.locator('#callTotal')).to_have_text('33 tokens')
+    page.locator('#lang').click()
+    expect(page.locator('#warnings')).to_contain_text('计数冲突 × 1')
+    with page.expect_download() as d:
+        page.locator('#export').click()
+    report = d.value.path().read_text(encoding='utf-8')
+    assert '总计 143 tokens' in report and '计数冲突 × 1' in report and 'PRIVATE' not in report
+    page.locator('#lang').click()
     upload(('\n'.join([snapshot(100), snapshot(-1), snapshot(20), record(0)])).encode())
     expect(page.locator('#warnings')).to_contain_text('Invalid snapshots × 1')
     expect(page.locator('#warnings')).to_contain_text('Snapshot resets × 1')

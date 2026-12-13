@@ -5,6 +5,7 @@ import {analyze, describe, diagnosticsText, markdown} from '../src/analysis.mjs'
 
 const read = (...rows) => parseLog(rows.map(r => JSON.stringify(r)).join('\n'));
 const u = (input_tokens, output_tokens = 1) => ({input_tokens, output_tokens});
+const cached = (input, output, reads) => ({...u(input,output), cached_input_tokens:reads});
 const zero = u(0,0);
 const snap = (total_token_usage, last_token_usage) => ({type:'event_msg',
   payload:{type:'token_count',info:{total_token_usage,last_token_usage}}});
@@ -38,6 +39,49 @@ test('first cumulative snapshot reconciles prior usage while equal successive ca
   const t = read(snap(undefined,u(10)),snap(u(20,2),u(10)));
   assert.equal(analyze(t).totals.total,22);
   assert.equal(t.diagnostics.conflicts,0);
+});
+
+test('Codex cache-only changes cannot replay a call or shift the next delta', () => {
+  const first = cached(100,10,60);
+  for (const repeat of [cached(100,10,55), cached(100,10,65), u(100,10)]) {
+    const rows = [snap(first,first), snap(repeat,repeat), snap(cached(130,13,70))];
+    const s = read(...rows);
+    assert.deepEqual(s.calls.map(c => [c.line,c.fresh,c.cached,c.output]), [[1,40,60,10],[3,20,10,3]]);
+    assert.equal(s.diagnostics.duplicates,1);
+    assert.equal(s.diagnostics.conflicts,1);
+    assert.equal(s.diagnostics.resets,0);
+    assert.match(markdown(s,'en'), /Total 143 tokens/);
+    assert.match(markdown(s,'zh'), /总计 143 tokens/);
+    const both = read(...rows,raw('a'));
+    assert.equal(analyze(both).totals.total,11);
+    assert.equal(both.diagnostics.alternateConflicts,1);
+    assert.equal(both.diagnostics.alternateResets,0);
+  }
+});
+
+test('an inconsistent cache split cannot erase growth or exceed the input and output deltas', () => {
+  const first = snap(cached(100,10,60));
+  for (const last of [undefined, cached(80,3,10), cached(20,4,10)]) {
+    const s = read(first, snap(cached(130,13,10),last), snap(cached(150,15,20)));
+    assert.deepEqual(analyze(s).totals, {fresh:80,cached:70,output:15,total:165});
+    assert.equal(s.diagnostics.conflicts,1);
+    assert.equal(s.diagnostics.resets,0);
+  }
+  const valid = read(first, snap(cached(130,13,95),cached(25,3,10)));
+  assert.deepEqual(analyze(valid).totals, {fresh:55,cached:70,output:13,total:138});
+  const reset = read(first, snap(cached(20,3,10),cached(20,3,10)));
+  assert.equal(reset.diagnostics.resets,1);
+  assert.equal(analyze(reset).totals.total,133);
+});
+
+test('a missing cache breakdown on growing totals does not manufacture a cache drop', () => {
+  for (const last of [undefined, u(5000,10), cached(5000,10,0)]) {
+    const s = read(snap(cached(5000,10,4500)), snap(u(10000,20),last), snap(cached(15000,30,9000)));
+    assert.equal(analyze(s).totals.total,15030);
+    assert.equal(s.diagnostics.conflicts,2);
+    // Only an explicit zero on the last call confirms that reads actually dropped.
+    assert.equal(analyze(s).issues.some(i => i.kind === 'cache'),last?.cached_input_tokens === 0);
+  }
 });
 
 test('custom tools and searches do not count as wait-only calls', () => {

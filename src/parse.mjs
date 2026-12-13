@@ -58,6 +58,7 @@ function add(group, counts, line, key) {
 }
 
 const hasUsage = value => value && (value.fresh || value.cached || value.output);
+const inputOf = value => value.fresh + value.cached;
 const exceeds = (a,b) => a.fresh > b.fresh || a.cached > b.cached || a.output > b.output;
 const plus = (a,b) => ({fresh:a.fresh+b.fresh, cached:a.cached+b.cached, output:a.output+b.output});
 
@@ -76,6 +77,12 @@ function snapshot(group, info, line) {
     add(group, last, line);
     return;
   }
+  // Cache reads are part of input. A changed split alone cannot advance the baseline.
+  if (previous && inputOf(current) === inputOf(previous) && current.output === previous.output) {
+    group.duplicates++;
+    if (current.cached !== previous.cached) group.conflicts++;
+    return;
+  }
   group.previous = current;
   if (!previous && group.unanchored) {
     // Initial last-only rows bound what could be new in the first cumulative row.
@@ -88,22 +95,26 @@ function snapshot(group, info, line) {
   }
   let delta = current;
   if (previous) {
-    delta = {
-      fresh: current.fresh - previous.fresh,
-      cached: current.cached - previous.cached,
-      output: current.output - previous.output
-    };
-    if (Object.values(delta).every(n => n === 0)) {
-      group.duplicates++;
-      return;
-    }
-    if (Object.values(delta).some(n => n < 0)) {
+    const input = inputOf(current) - inputOf(previous);
+    const output = current.output - previous.output;
+    if (input < 0 || output < 0) {
       group.resets++;
       group.pending = 'model';
       if (last && !exceeds(last,current)) add(group, last, line);
       else if (last) group.conflicts++;
       return;
     }
+    const cached = current.cached - previous.cached;
+    if (cached < 0 || cached > input) {
+      // The totals grew, but the split is inconsistent. Only trust a last call that fits.
+      group.conflicts++;
+      const fits = last && inputOf(last) <= input && last.output <= output;
+      const counts = fits ? last : {fresh:input, cached:0, output};
+      if (!fits || info.last_token_usage.cached_input_tokens == null) counts.cacheUnknown = true;
+      add(group, counts, line);
+      return;
+    }
+    delta = {fresh:input - cached, cached, output};
   }
   if (last && exceeds(last,delta)) {
     group.conflicts++;
