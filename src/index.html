@@ -48,11 +48,13 @@
       <label><input id="qualityToggle" type="checkbox"><strong data-t="qualityToggle"></strong></label>
       <div id="qualityPanel" hidden>
         <p class="sub" data-t="qualityHelp"></p>
+        <p class="sub" id="regressionHelp" data-t="regressionHelp"></p>
         <label><span data-t="requirements"></span>
           <input type="number" id="requirements" min="1" max="1000000" inputmode="numeric">
         </label>
         <div id="qualityCards"></div>
         <p id="qualityError" class="notice" role="alert" hidden data-t="qualityError"></p>
+        <p id="regressionError" class="notice" role="alert" hidden data-t="regressionError"></p>
       </div>
     </section>
     <p id="compareError" class="notice" role="alert" hidden></p>

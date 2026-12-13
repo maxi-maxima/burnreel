@@ -63,3 +63,36 @@ test('quality totals count reviewed pairs once, including explicit failures',()=
   assert.match(seriesMarkdown(list,'zh'),/首版缺陷合计 3 · 返工合计 5/);
   assert.match(seriesMarkdown(list,'en'),/Total initial defects 2 · Total rework rounds 1/);
 });
+
+const audited = (defects,regressions) => ({...q(defects,0,0),regressions});
+
+test('regressions are an optional paired subset of first-delivery defects',()=>{
+  const valid = audited(1,0);
+  for (const bad of [q(1,0,0),audited(2,3),audited(1,-1),audited(1,0.5),audited(1,''),audited(1,NaN)]) {
+    const r = pair(valid,bad);
+    assert.equal(r.reason,'quality');
+    assert.equal(r.tokens,null);
+    assert.throws(()=>seriesStats([r]),/INELIGIBLE/);
+  }
+  assert.doesNotMatch(seriesMarkdown([pair(q(0,0,0),q(1,0,0))],'en'),/regression/i);
+  const doc = compareMarkdown(run(1,valid),run(1,audited(2,2)),true,'zh');
+  assert.match(doc,/回归缺陷数.*\| 0 \| 2 \|/);
+});
+
+test('regression counts have their own denominator and include failed reviews without double counting',()=>{
+  const list = [pair(),pair(q(3,0,0),q(1,0,0)),pair(audited(2,2),audited(0,0),true),
+    pair(audited(1,0),audited(0,0))];
+  const stats = seriesStats(list);
+  assert.equal(stats.total.n,3);
+  assert.equal(stats.defects.n,3);
+  assert.equal(stats.quality[0].defects,6);
+  assert.deepEqual(stats.quality.map(s=>s.regressions),[2,0]);
+  assert.deepEqual(stats.regressions,{n:2,median:[1,0],wins:[0,1],rates:[0,50],ties:1});
+  assert.equal(seriesStats(list.slice(0,2)).quality[0].regressions,null);
+  assert.match(seriesMarkdown(list,'zh'),/回归缺陷合计 2/);
+  assert.match(seriesMarkdown(list,'en'),/Regressions.*50% \(1\/2\)/);
+  assert.doesNotMatch(seriesMarkdown(list,'zh'),/undefined|NaN/);
+  const invalid = structuredClone(list[2]);
+  delete invalid.right.regressions;
+  assert.throws(()=>seriesStats([invalid]),/INELIGIBLE/);
+});

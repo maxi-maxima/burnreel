@@ -1,4 +1,7 @@
 Object.assign(ui.en,{
+  Regressions:'Of these, regressions (optional)',
+  regressionHelp:'Count defects that broke previously passing behavior. Enter zero if checked and clear, or leave both fields blank if untested.',
+  regressionError:'Enter both regression counts or leave both blank. Use whole numbers from zero to the initial defect count for each side.',
   keepPair:'Keep previous files and measurements',
   qualityToggle:'Add quality checks (optional)',requirements:'Shared requirement count',
   qualityHelp:'Enter reviewed figures for both runs. Count distinct first-delivery defects, returned revisions and entirely omitted requirements. A failed delivery counts only toward quality.',
@@ -17,6 +20,9 @@ Object.assign(ui.en,{
   swapHint:'Drop a main file here'
 });
 Object.assign(ui.zh,{
+  Regressions:'其中回归缺陷数（选填）',
+  regressionHelp:'原版通过、改动后失败的缺陷算回归。已核验且没有回归填 0，未检验请两边都留空。',
+  regressionError:'回归缺陷数请两边同时填写或同时留空。每边填非负整数，不能超过该侧首版缺陷数。',
   keepPair:'保留原来的文件和数据',
   qualityToggle:'记录交付质量（选填）',requirements:'共同需求总数',
   qualityHelp:'请根据验收结果填写两组数据。首版缺陷按根因去重，返工只算交付后退回修改的次数，遗漏只算整项未实现的需求。未通过的配对只比较质量。',
@@ -36,6 +42,7 @@ Object.assign(ui.zh,{
 
 let mode = 'session';
 const sides = ['a','b'];
+const auditCounts = ['Defects','Regressions','Rework','Missing'];
 const emptyRun = () => ({sessions:[],hashes:[],error:''});
 let runs = [emptyRun(),emptyRun()], pairDemo = false, importing = false, batch = 0;
 const rounds = [];
@@ -110,7 +117,7 @@ function setupCard(k,index) {
   const group = node('fieldset'), legend = node('legend');
   legend.id = k+'QualityName';
   group.append(legend);
-  for (const field of ['Defects','Rework','Missing','Failed']) {
+  for (const field of [...auditCounts,'Failed']) {
     const label = node('label'), input = node('input'), title = node('span');
     title.dataset.t = field;
     input.id = k+field;
@@ -119,6 +126,7 @@ function setupCard(k,index) {
       label.append(input,title);
     } else {
       Object.assign(input,{type:'number',inputMode:'numeric',min:'0',max:'1000000'});
+      if (field === 'Regressions') input.setAttribute('aria-describedby','regressionHelp regressionError');
       label.append(title,input);
     }
     input.oninput = () => {
@@ -133,7 +141,7 @@ function setupCard(k,index) {
 
 function resetAudit(k) {
   $(k+'Failed').checked = false;
-  for (const key of ['Defects','Rework','Missing']) $(k+key).value = '';
+  for (const key of auditCounts) $(k+key).value = '';
 }
 
 function resetChoice(k) {
@@ -192,6 +200,7 @@ async function loadRun(index,files,children) {
 function pairArgs() {
   const enabled = $('qualityToggle').checked;
   const quality = k => enabled ? {defects:$(k+'Defects').valueAsNumber,rework:$(k+'Rework').valueAsNumber,
+    regressions:$(k+'Regressions').value === '' ? null : $(k+'Regressions').valueAsNumber,
     missing:$(k+'Missing').valueAsNumber,requirements:$('requirements').valueAsNumber} : null;
   return [...runs.map((run,i)=>({...run,pass:$(sides[i]+'Pass').checked,
     quality:quality(sides[i]),fail:enabled && $(sides[i]+'Failed').checked,
@@ -230,16 +239,22 @@ function renderPair() {
   $('qualityPanel').hidden = !enabled;
   $('requirements').disabled = importing;
   let invalid = !$('requirements').validity.valid;
+  const entered = sides.filter(k=>$(k+'Regressions').value !== '').length;
+  let regressionError = ready && entered === 1;
   for (const [i,k] of sides.entries()) {
     $(k+'QualityName').textContent = names[i];
-    for (const key of ['Defects','Rework','Missing','Failed']) {
+    for (const key of [...auditCounts,'Failed']) {
       const input = $(k+key);
       input.disabled = !runs[i].sessions.length || importing;
-      invalid ||= !input.validity.valid;
+      if (key === 'Regressions') {
+        regressionError ||= !input.validity.valid || input.valueAsNumber > $(k+'Defects').valueAsNumber;
+      } else invalid ||= !input.validity.valid;
     }
     invalid ||= $(k+'Missing').valueAsNumber > $('requirements').valueAsNumber;
   }
   $('qualityError').hidden = !enabled || !invalid;
+  $('regressionError').hidden = !enabled || !regressionError;
+  invalid ||= regressionError;
   $('matched').disabled = !ready || pairDemo;
   $('compareLoading').hidden = !importing;
   const pairError = importing ? '' : runs.map((r,i)=>r.error ? names[i]+' · '+t(r.error) : '').filter(Boolean).join(' / ');

@@ -52,6 +52,15 @@ with sync_playwright() as pw:
     expect(page.locator('#qualityError')).to_be_visible()
     expect(page.locator('#saveRound')).to_be_disabled()
     fill('a',2,1,2)
+    assert page.locator('#aRegressions').count()==1, 'regression fields missing'
+    page.locator('#aRegressions').fill('1')
+    expect(page.locator('#compareReport')).to_be_disabled()
+    page.locator('#bRegressions').fill('0')
+    page.locator('#aRegressions').fill('3')
+    expect(page.locator('#regressionError')).to_be_visible()
+    expect(page.locator('#saveRound')).to_be_disabled()
+    page.locator('#aRegressions').fill('1')
+    expect(page.locator('#regressionError')).to_be_hidden()
     page.locator('#aSeconds').fill('12.5')
     page.locator('#aFailed').check()
     page.locator('#bPass').check()
@@ -62,6 +71,7 @@ with sync_playwright() as pw:
         expect(page.locator('#saveRound')).to_be_disabled()
         expect(page.locator('#compareReport')).to_be_disabled()
         expect(page.locator('#aDefects')).to_have_value('2')
+        expect(page.locator('#aRegressions')).to_have_value('1')
         expect(page.locator('#aRework')).to_have_value('1')
         expect(page.locator('#aMissing')).to_have_value('2')
         expect(page.locator('#aSeconds')).to_have_value('12.5')
@@ -69,7 +79,8 @@ with sync_playwright() as pw:
         expect(page.locator('#aTotal')).to_have_text('100')
         page.locator('#keepPair').click()
         expect(page.locator('#saveRound')).to_be_enabled()
-    assert '2/10' in report('compareReport')
+    doc=report('compareReport')
+    assert '2/10' in doc and 'Regressions' in doc
     expect(page.locator('#verdict')).not_to_contain_text('fewer tokens')
     page.locator('#saveRound').click()
     expect(page.locator('#roundRows tr')).to_have_count(1)
@@ -79,6 +90,7 @@ with sync_playwright() as pw:
     supply('b',180)
     page.locator('#qualityToggle').check()
     expect(page.locator('#aMissing')).to_have_value('')
+    expect(page.locator('#aRegressions')).to_have_value('')
     page.locator('#requirements').fill('2')
     fill('a',0,0,0)
     fill('b',0,0,1)
@@ -96,6 +108,8 @@ with sync_playwright() as pw:
             page.locator('#lang').click()
         doc=report('seriesReport')
         assert ('Failed' if lang=='en' else '未通过') in doc and '16.67%' in doc
+        assert ('Regression pairs 1/2' if lang=='en' else '回归配对数 1/2') in doc
+        assert ('Total regressions 1' if lang=='en' else '回归缺陷合计 1') in doc
         for width in (320,390,768,1280):
             page.set_viewport_size(dict(width=width,height=820))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -115,7 +129,8 @@ with sync_playwright() as pw:
     supply('a',100)
     expect(page.locator('#compareError')).to_be_hidden()
     expect(page.locator('#aPass')).not_to_be_checked()
-    assert '2/12' not in report('seriesReport')
+    doc=report('seriesReport')
+    assert '2/12' not in doc and '回归' not in doc
     page.locator('#compareClear').click()
     expect(page.locator('#series')).to_be_hidden()
     supply('a',100)

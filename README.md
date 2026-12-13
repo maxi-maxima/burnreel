@@ -43,12 +43,15 @@ Use a shared, numbered checklist and keep the first delivery for review. Supply 
 | Measure | What to count |
 | --- | --- |
 | First-delivery defects | Implemented behavior that fails the specification. Count each root cause once even if several tests fail. |
+| Regressions (optional) | Of those defects, how many broke behavior that passed on the original version? Use identical compatibility checks before and after the change. |
 | Rework rounds | Corrected deliveries after review. Leave out failed tests during development. Include the work in both token and elapsed measurements. |
 | Omission rate | Entirely missed first-delivery requirements divided by all requirements. Keep omissions separate from defects. |
 
 Enter zero only after checking. Skip the optional section for unreviewed pairs. Mark **Failed final acceptance** on any side that still failed. Confirm matching conditions and record the pair to keep its quality measurements. Check final passes alongside the quality win rates. A delivery that was never corrected can still have zero rework.
 
 Quality summaries use only pairs with complete quality checks. They show total defects, total rework and pooled omissions (sum missed ÷ sum required) alongside per-round medians. For example, missing 1 of 4 and 0 of 6 gives a pooled rate of 10% and a median rate of 12.5%.
+
+Regression counts have their own denominator. Enter the counts for both sides, including zero if verified, or leave both blank. The summary uses only checked pairs. For instance, if two of three defects break existing behavior, enter 3 defects and 2 regressions. A failure already present in the baseline does not count as a regression.
 
 Select **Export trials** before clearing, changing views or closing the tab. The report includes recorded rounds only. No files, hashes, timestamps or session text are exported.
 

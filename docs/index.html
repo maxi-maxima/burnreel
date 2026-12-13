@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TVPBXhkBXMt2a2H96HFZDnrjNBacesku/eoifKtlYM0='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kny7WUnSULaPV+vHFP94OqvJKGJzYPCGPPPod/8mvgM='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152320'/%3E%3Cpath d='M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z' fill='%23c7f76f'/%3E%3C/svg%3E">
 <title>BurnReel | Token inspector for Codex and Claude Code</title>
@@ -310,11 +310,13 @@ code {background:var(--paper); display:block; padding:10px; font:14px var(--mono
       <label><input id="qualityToggle" type="checkbox"><strong data-t="qualityToggle"></strong></label>
       <div id="qualityPanel" hidden>
         <p class="sub" data-t="qualityHelp"></p>
+        <p class="sub" id="regressionHelp" data-t="regressionHelp"></p>
         <label><span data-t="requirements"></span>
           <input type="number" id="requirements" min="1" max="1000000" inputmode="numeric">
         </label>
         <div id="qualityCards"></div>
         <p id="qualityError" class="notice" role="alert" hidden data-t="qualityError"></p>
+        <p id="regressionError" class="notice" role="alert" hidden data-t="regressionError"></p>
       </div>
     </section>
     <p id="compareError" class="notice" role="alert" hidden></p>
@@ -644,16 +646,21 @@ function lower(a,b) {
 
 function reviewed(q) {
   if (!q) return null;
-  const {defects,rework,missing,requirements} = q;
+  const {defects,rework,missing,requirements,regressions} = q;
   if (![defects,rework,missing,requirements].every(n=>Number.isSafeInteger(n) && n>=0 && n<=1000000)
       || !requirements || missing>requirements) return null;
-  return {defects,rework,missing,requirements,omission:missing*100/requirements};
+  if (regressions != null && (!Number.isSafeInteger(regressions) || regressions<0 || regressions>defects)) return null;
+  return {defects,rework,missing,requirements,omission:missing*100/requirements,regressions:regressions ?? null};
+}
+
+function sameReview(a,b) {
+  return !!a && !!b && a.requirements===b.requirements && (a.regressions==null)===(b.regressions==null);
 }
 
 function compareRuns(a,b,matched) {
   const left = summarizeRun(a), right = summarizeRun(b);
   const qa = reviewed(a.quality), qb = reviewed(b.quality);
-  const audited = !!qa && !!qb && qa.requirements === qb.requirements;
+  const audited = sameReview(qa,qb);
   const invalid = (a.quality || b.quality || a.fail || b.fail) &&
     (!audited || (a.fail && left.pass) || (b.fail && right.pass));
   if (audited) {
@@ -675,6 +682,8 @@ const comparisonText = {
     quality:'Enter matching, complete quality checks for both runs.',
     failed:'At least one delivery failed. Only quality metrics count for this pair.',
     failedLabel:'Failed', qualityLabels:['Defects at first delivery','Rework rounds','Requirements missed at first delivery'],
+    regressionLabel:'Regressions at first delivery',regressionCount:'Regression pairs',regressionTotal:'Total regressions',
+    regressionDetail:'Regressions (included in defects)',
     overall:'Overall omissions',qualityCount:'Pairs with quality checks',qualityOnly:'Quality only',
     acceptance:'Final passes', passedLabel:'Passed', qualityDetail:'Defects · rework · missed / required · final status',
     defectTotal:'Total initial defects',reworkTotal:'Total rework rounds',
@@ -692,6 +701,8 @@ const comparisonText = {
     quality:'请完整填写两边的质量数据，并使用同一份需求清单。',
     failed:'有交付未通过验收，本轮只比较质量，不判定用量和速度胜负。',
     failedLabel:'未通过',qualityLabels:['首版缺陷数','返工次数','首版需求遗漏率'],
+    regressionLabel:'首版回归缺陷数',regressionCount:'回归配对数',regressionTotal:'回归缺陷合计',
+    regressionDetail:'回归缺陷数（已含在缺陷中）',
     overall:'累计需求遗漏率',qualityCount:'质量配对数',qualityOnly:'仅质量',
     acceptance:'最终通过',passedLabel:'通过',qualityDetail:'缺陷 · 返工 · 遗漏 / 需求总数 · 最终验收',
     defectTotal:'首版缺陷合计',reworkTotal:'返工合计',
@@ -751,6 +762,11 @@ function comparisonView(a,b,matched,lang,generic=false) {
       : 'Next steps · '+name+' recorded '+pairNumber(gap(key))+' more '+en+'. '+enTip;
   }
   const fields = result.audited ? [...t.fields,...t.qualityLabels] : t.fields;
+  if (result.audited && result.left.regressions != null) {
+    fields.push(t.regressionLabel);
+    l.push(String(result.left.regressions));
+    r.push(String(result.right.regressions));
+  }
   return {names,output,next,rows:fields.map((label,i)=>[label,l[i],r[i]])};
 }
 
@@ -788,7 +804,7 @@ function seriesStats(rounds) {
     const failed = r.qualityOnly && r.reason==='failed' && r.audited && !r.tokens && !r.time &&
       [r.left,r.right].every(side=>side.pass!==side.fail) && (r.left.fail || r.right.fail);
     if ((!accepted && !failed) || r.left.incomplete || r.right.incomplete ||
-        (r.audited && (!reviewed(r.left) || !reviewed(r.right) || r.left.requirements!==r.right.requirements)) ||
+        (r.audited && !sameReview(reviewed(r.left),reviewed(r.right))) ||
         ![r.left.total,r.right.total,r.left.excluding,r.right.excluding].every(Number.isSafeInteger))
       throw new Error('INELIGIBLE');
     if (r.left.provider !== r.right.provider || r.left.provider !== rounds[0].left.provider)
@@ -796,15 +812,18 @@ function seriesStats(rounds) {
   }
   const qualified = rounds.filter(r=>!r.qualityOnly);
   const audited = rounds.filter(r=>r.audited);
+  const checked = audited.filter(r=>r.left.regressions != null);
   const timed = qualified.filter(r=>r.time && r.left.manual === r.right.manual);
   const quality = ['left','right'].map(key=>{
     const sum = field => audited.reduce((n,r)=>n+r[key][field],0);
     const missing = sum('missing'), requirements = sum('requirements');
     return {defects:sum('defects'),rework:sum('rework'),missing,requirements,omission:requirements ? missing*100/requirements : null,
+      regressions:checked.length ? checked.reduce((n,r)=>n+r[key].regressions,0) : null,
       passes:audited.filter(r=>r[key].pass).length};
   });
   return {total:score(qualified,'total'),excluding:score(qualified,'excluding'),quality,
     defects:score(audited,'defects'),rework:score(audited,'rework'),omission:score(audited,'omission'),
+    regressions:score(checked,'regressions'),
     measured:score(timed.filter(r=>r.left.manual),'ms'),span:score(timed.filter(r=>!r.left.manual),'ms'),
     noTime:qualified.length-timed.length};
 }
@@ -835,7 +854,8 @@ function seriesView(rounds,lang,generic=false) {
   const copy = comparisonText[lang];
   const clock = n => (n/1000).toLocaleString('en-US',{maximumFractionDigits:4})+(lang==='zh'?' 秒':' s');
   const summary = [];
-  for (const [i,key] of ['total','excluding','measured','span','defects','rework','omission'].entries()) {
+  const labels = [...t.fields,...copy.qualityLabels,copy.regressionLabel];
+  for (const [i,key] of ['total','excluding','measured','span','defects','rework','omission','regressions'].entries()) {
     const s = stats[key];
     if (!s.n) continue;
     const cells = [0,1].map(j=>({
@@ -843,12 +863,15 @@ function seriesView(rounds,lang,generic=false) {
         key==='span' || key==='measured' ? clock(s.median[j]) : pairNumber(s.median[j]),
       rate:s.rates[j]+'% ('+s.wins[j]+'/'+s.n+')'
     }));
-    summary.push({name:t.fields[i] ?? copy.qualityLabels[i-4],cells,ties:s.ties});
+    summary.push({name:labels[i],cells,ties:s.ties});
   }
   const details = rounds.map((r,index)=>{
     const cell = side=>{
       const usage = [pairNumber(side.total),pairNumber(side.excluding),r.time ? clock(side.ms) : '—'].join(' / ');
-      return r.audited ? usage+' ｜ '+[side.defects,side.rework,omissionText(side),side.pass?copy.passedLabel:copy.failedLabel].join(' · ') : usage;
+      if (!r.audited) return usage;
+      const fields = [side.defects,side.rework,omissionText(side),side.pass?copy.passedLabel:copy.failedLabel];
+      if (stats.regressions.n) fields.push(side.regressions ?? '—');
+      return usage+' ｜ '+fields.join(' · ');
     };
     return [String(index+1),cell(r.left),cell(r.right),r.qualityOnly?copy.qualityOnly:r.time ? t.fields[r.left.manual?2:3] : t.na];
   });
@@ -859,7 +882,11 @@ function seriesView(rounds,lang,generic=false) {
     stats.quality.forEach((q,i)=>notes.push([names[i],copy.defectTotal+' '+pairNumber(q.defects),
       copy.reworkTotal+' '+pairNumber(q.rework),copy.overall+' '+omissionText(q),copy.acceptance+' '+q.passes+'/'+count].join(' · ')));
   }
-  const detail = t.detail+(count ? ' ｜ '+copy.qualityDetail : '');
+  if (stats.regressions.n) {
+    notes.push(copy.regressionCount+' '+stats.regressions.n+'/'+rounds.length+' · '+
+      stats.quality.map((q,i)=>names[i]+' '+copy.regressionTotal+' '+pairNumber(q.regressions)).join(' · '));
+  }
+  const detail = t.detail+(count ? ' ｜ '+copy.qualityDetail : '')+(stats.regressions.n ? ' · '+copy.regressionDetail : '');
   return {names,summary,details,note:notes.join('\n'),detail};
 }
 
@@ -1203,6 +1230,9 @@ document.ondrop = event => {
 for (const query of [mobile, medium]) query.onchange = renderPlot;
 
 Object.assign(ui.en,{
+  Regressions:'Of these, regressions (optional)',
+  regressionHelp:'Count defects that broke previously passing behavior. Enter zero if checked and clear, or leave both fields blank if untested.',
+  regressionError:'Enter both regression counts or leave both blank. Use whole numbers from zero to the initial defect count for each side.',
   keepPair:'Keep previous files and measurements',
   qualityToggle:'Add quality checks (optional)',requirements:'Shared requirement count',
   qualityHelp:'Enter reviewed figures for both runs. Count distinct first-delivery defects, returned revisions and entirely omitted requirements. A failed delivery counts only toward quality.',
@@ -1221,6 +1251,9 @@ Object.assign(ui.en,{
   swapHint:'Drop a main file here'
 });
 Object.assign(ui.zh,{
+  Regressions:'其中回归缺陷数（选填）',
+  regressionHelp:'原版通过、改动后失败的缺陷算回归。已核验且没有回归填 0，未检验请两边都留空。',
+  regressionError:'回归缺陷数请两边同时填写或同时留空。每边填非负整数，不能超过该侧首版缺陷数。',
   keepPair:'保留原来的文件和数据',
   qualityToggle:'记录交付质量（选填）',requirements:'共同需求总数',
   qualityHelp:'请根据验收结果填写两组数据。首版缺陷按根因去重，返工只算交付后退回修改的次数，遗漏只算整项未实现的需求。未通过的配对只比较质量。',
@@ -1240,6 +1273,7 @@ Object.assign(ui.zh,{
 
 let mode = 'session';
 const sides = ['a','b'];
+const auditCounts = ['Defects','Regressions','Rework','Missing'];
 const emptyRun = () => ({sessions:[],hashes:[],error:''});
 let runs = [emptyRun(),emptyRun()], pairDemo = false, importing = false, batch = 0;
 const rounds = [];
@@ -1314,7 +1348,7 @@ function setupCard(k,index) {
   const group = node('fieldset'), legend = node('legend');
   legend.id = k+'QualityName';
   group.append(legend);
-  for (const field of ['Defects','Rework','Missing','Failed']) {
+  for (const field of [...auditCounts,'Failed']) {
     const label = node('label'), input = node('input'), title = node('span');
     title.dataset.t = field;
     input.id = k+field;
@@ -1323,6 +1357,7 @@ function setupCard(k,index) {
       label.append(input,title);
     } else {
       Object.assign(input,{type:'number',inputMode:'numeric',min:'0',max:'1000000'});
+      if (field === 'Regressions') input.setAttribute('aria-describedby','regressionHelp regressionError');
       label.append(title,input);
     }
     input.oninput = () => {
@@ -1337,7 +1372,7 @@ function setupCard(k,index) {
 
 function resetAudit(k) {
   $(k+'Failed').checked = false;
-  for (const key of ['Defects','Rework','Missing']) $(k+key).value = '';
+  for (const key of auditCounts) $(k+key).value = '';
 }
 
 function resetChoice(k) {
@@ -1396,6 +1431,7 @@ async function loadRun(index,files,children) {
 function pairArgs() {
   const enabled = $('qualityToggle').checked;
   const quality = k => enabled ? {defects:$(k+'Defects').valueAsNumber,rework:$(k+'Rework').valueAsNumber,
+    regressions:$(k+'Regressions').value === '' ? null : $(k+'Regressions').valueAsNumber,
     missing:$(k+'Missing').valueAsNumber,requirements:$('requirements').valueAsNumber} : null;
   return [...runs.map((run,i)=>({...run,pass:$(sides[i]+'Pass').checked,
     quality:quality(sides[i]),fail:enabled && $(sides[i]+'Failed').checked,
@@ -1434,16 +1470,22 @@ function renderPair() {
   $('qualityPanel').hidden = !enabled;
   $('requirements').disabled = importing;
   let invalid = !$('requirements').validity.valid;
+  const entered = sides.filter(k=>$(k+'Regressions').value !== '').length;
+  let regressionError = ready && entered === 1;
   for (const [i,k] of sides.entries()) {
     $(k+'QualityName').textContent = names[i];
-    for (const key of ['Defects','Rework','Missing','Failed']) {
+    for (const key of [...auditCounts,'Failed']) {
       const input = $(k+key);
       input.disabled = !runs[i].sessions.length || importing;
-      invalid ||= !input.validity.valid;
+      if (key === 'Regressions') {
+        regressionError ||= !input.validity.valid || input.valueAsNumber > $(k+'Defects').valueAsNumber;
+      } else invalid ||= !input.validity.valid;
     }
     invalid ||= $(k+'Missing').valueAsNumber > $('requirements').valueAsNumber;
   }
   $('qualityError').hidden = !enabled || !invalid;
+  $('regressionError').hidden = !enabled || !regressionError;
+  invalid ||= regressionError;
   $('matched').disabled = !ready || pairDemo;
   $('compareLoading').hidden = !importing;
   const pairError = importing ? '' : runs.map((r,i)=>r.error ? names[i]+' · '+t(r.error) : '').filter(Boolean).join(' / ');
