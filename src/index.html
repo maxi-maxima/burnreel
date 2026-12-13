@@ -47,6 +47,23 @@
     <p id="compareError" class="notice" role="alert" hidden></p>
     <p id="compareLoading" class="notice" role="status" data-t="loading" hidden></p>
     <label class="attest"><input id="matched" type="checkbox"><span data-t="matched"></span></label>
+    <div class="recordBar">
+      <button class="primary" id="saveRound" disabled></button>
+      <span id="roundHint"></span>
+    </div>
+    <section id="series" hidden>
+      <div class="row">
+        <h2 id="seriesTitle" aria-live="polite"></h2>
+        <button id="seriesReport" class="link"></button>
+      </div>
+      <div id="seriesSummary"></div>
+      <p id="seriesNote" class="sub"></p>
+      <table id="roundTable">
+        <caption id="roundCaption"></caption>
+        <thead id="roundHead"></thead>
+        <tbody id="roundRows"></tbody>
+      </table>
+    </section>
     <div id="comparison" hidden>
       <div class="panel">
         <span id="pairSource"></span>

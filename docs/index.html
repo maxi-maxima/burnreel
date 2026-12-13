@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ofLruayTzbQKwU6HxebOXR7Nj8JeCXn89xIywxL+fJ4='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pUmBqMa+uORUZYxaQ8oMIaf7y+f+p/a/NKkX2SzwB00='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152320'/%3E%3Cpath d='M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z' fill='%23c7f76f'/%3E%3C/svg%3E">
 <title>BurnReel | Token inspector for Codex and Claude Code</title>
@@ -66,6 +66,32 @@ input {color:inherit; font:inherit; accent-color:var(--focus)}
 input[type=checkbox] {width:17px; height:17px; flex:none; margin:0}
 input[type=number] {width:108px; padding:7px; background:var(--paper); border:1px solid var(--edge); border-radius:7px}
 .attest {margin:20px 0; align-items:baseline}
+.recordBar {display:flex; gap:14px; align-items:center; margin-bottom:20px; color:var(--dim); font-size:14px}
+.recordBar button {flex:none; padding:0 14px}
+#series {margin:18px 0 24px}
+#series>.row {flex-wrap:wrap}
+#seriesSummary {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px}
+.seriesMetric {background:var(--night); color:var(--fixed); border-radius:12px; padding:16px}
+.seriesMetric .row {margin-bottom:12px; color:var(--lime)}
+.seriesMetric small {color:var(--quiet)}
+.metricSide {display:flex; flex-wrap:wrap; gap:5px 12px; padding:8px 0; font-size:14px;
+  border-top:1px solid var(--rule); font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.metricSide span:first-child {min-width:100px}
+.metricSide span:last-child {margin-left:auto; color:var(--quiet)}
+#seriesNote,#roundTable {font-size:14px}
+#roundTable {width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
+#roundTable th,#roundTable td {padding:10px 5px; border-bottom:1px solid var(--edge); overflow-wrap:anywhere}
+#roundTable th:first-child {width:18%}
+#roundTable th:last-child,#roundTable td:last-child {width:78px; text-align:right}
+#roundTable small {display:block; color:var(--dim); font-weight:400}
+#roundCaption {text-align:left; color:var(--dim); margin-top:14px}
+@media(max-width:980px) {
+  #seriesSummary {grid-template-columns:minmax(0,1fr)}
+  #roundTable {font-size:12px}
+  #roundTable th:last-child,#roundTable td:last-child {width:54px}
+  #roundTable button {font-size:12px; min-height:36px; overflow-wrap:anywhere}
+  .recordBar {flex-wrap:wrap; gap:8px}
+}
 .notice {background:var(--tint); color:var(--ink); border-radius:8px; padding:10px; margin-top:12px}
 #pairSource {color:var(--lime); font-size:14px}
 #verdict {font-size:clamp(16px,1.7vw,22px); font-weight:550; margin:8px 0 18px}
@@ -273,6 +299,23 @@ code {background:var(--paper); display:block; padding:10px; font:14px var(--mono
     <p id="compareError" class="notice" role="alert" hidden></p>
     <p id="compareLoading" class="notice" role="status" data-t="loading" hidden></p>
     <label class="attest"><input id="matched" type="checkbox"><span data-t="matched"></span></label>
+    <div class="recordBar">
+      <button class="primary" id="saveRound" disabled></button>
+      <span id="roundHint"></span>
+    </div>
+    <section id="series" hidden>
+      <div class="row">
+        <h2 id="seriesTitle" aria-live="polite"></h2>
+        <button id="seriesReport" class="link"></button>
+      </div>
+      <div id="seriesSummary"></div>
+      <p id="seriesNote" class="sub"></p>
+      <table id="roundTable">
+        <caption id="roundCaption"></caption>
+        <thead id="roundHead"></thead>
+        <tbody id="roundRows"></tbody>
+      </table>
+    </section>
     <div id="comparison" hidden>
       <div class="panel">
         <span id="pairSource"></span>
@@ -558,8 +601,9 @@ function summarizeRun(run) {
   const primary = run.sessions[0];
   const manual = run.seconds != null && run.seconds !== '';
   const seconds = Number(run.seconds);
-  const ms = manual ? (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 31536000
-    ? seconds * 1000 : null) : primary.elapsedMs;
+  const measured = Math.round(seconds*1000);
+  const ms = manual ? (seconds > 0 && seconds <= 31536000 && measured/1000 === seconds
+    ? measured : null) : primary.elapsedMs;
   const totals = {total:0,fresh:0,cached:0,output:0,calls:0,waits:0,files:run.sessions.length,
     provider:primary.provider, ms, manual, pass:!!run.pass, incomplete:false};
   for (const s of run.sessions) {
@@ -657,6 +701,91 @@ function compareMarkdown(a,b,matched,lang,generic=false,demo=false) {
   return ['# BurnReel · '+t.title, '', demo ? '**'+t.synthetic+'**' : '',
     t.basis+' · '+(matched?t.yes:t.no), '', ...output, '',
     table(['',...names]),'| --- | ---: | ---: |',...rows.map(table),'',next,'',t.scope,''].join('\n');
+}
+
+function median(values) {
+  if (!values.length) return null;
+  values.sort((a,b)=>a-b);
+  const middle = Math.floor(values.length/2);
+  const low = values[middle-1];
+  return values.length%2 ? values[middle] : low+(values[middle]-low)/2;
+}
+
+function score(rounds,key) {
+  const n = rounds.length, wins = [0,0];
+  for (const {left,right} of rounds) {
+    if (left[key] < right[key]) wins[0]++;
+    if (right[key] < left[key]) wins[1]++;
+  }
+  const medians = ['left','right'].map(side=>median(rounds.map(r=>r[side][key])));
+  return {n,median:medians,wins,rates:wins.map(w=>n ? Math.round(1000*w/n)/10 : null),
+    ties:n-wins[0]-wins[1]};
+}
+
+function seriesStats(rounds) {
+  for (const r of rounds) {
+    if (!r.tokens || r.reason || !r.left.pass || !r.right.pass || r.left.incomplete || r.right.incomplete ||
+        ![r.left.total,r.right.total,r.left.excluding,r.right.excluding].every(Number.isSafeInteger))
+      throw new Error('INELIGIBLE');
+    if (r.left.provider !== r.right.provider || r.left.provider !== rounds[0].left.provider)
+      throw new Error('PROVIDER');
+  }
+  const timed = rounds.filter(r=>r.time && r.left.manual === r.right.manual);
+  return {total:score(rounds,'total'),excluding:score(rounds,'excluding'),
+    measured:score(timed.filter(r=>r.left.manual),'ms'),span:score(timed.filter(r=>!r.left.manual),'ms'),
+    noTime:rounds.length-timed.length};
+}
+
+const experimentText = {
+  en:{
+    title:'Paired trials',saveRound:'Record round',seriesReport:'Export trials',removeRound:'Remove',
+    how:'Confirm both results, then record the round. Only use the same task and settings throughout.',
+    scope:'Wins ÷ eligible pairs. Lower wins. Ties count in the denominator. Times use matching clocks only.',
+    fields:['Total tokens','Excluding reads','Measured time','Log span'],round:'Round',ties:'Ties',
+    median:'Median',rate:'Win rate',na:'No matching time',skipped:'Pairs without comparable time',
+    different:'Use the same provider across rounds or start a new series.',count:'Recorded pairs',
+    detail:'Total / excluding reads / time', badNumbers:'Counts are outside the supported range.'
+  },
+  zh:{
+    title:'多轮实验汇总',saveRound:'记录本轮',seriesReport:'导出多轮报告',removeRound:'移除',
+    how:'双方通过验收后记录本轮。后续各轮请保持任务和设置一致。',count:'已记录轮数',
+    scope:'胜率按胜场除以有效轮数计算。数值较小者胜，平局也计入分母。耗时只在相同计时方式下比较。',
+    fields:['Token 总量','排除缓存读取','实测耗时','记录跨度'],round:'轮次',ties:'平局',
+    median:'中位数',rate:'胜率',na:'无可比耗时',skipped:'耗时不可比的轮数',
+    different:'请使用与前几轮相同的工具，或清空后重新开始。',detail:'总量 / 排除缓存读取 / 耗时',
+    badNumbers:'用量超出可精确统计的范围。'
+  }
+};
+
+function seriesView(rounds,lang,generic=false) {
+  const t = experimentText[lang], names = pairLabels(generic), stats = seriesStats(rounds);
+  const clock = n => (n/1000).toLocaleString('en-US',{maximumFractionDigits:4})+(lang==='zh'?' 秒':' s');
+  const summary = [];
+  for (const [i,key] of ['total','excluding','measured','span'].entries()) {
+    const s = stats[key];
+    if (!s.n) continue;
+    const cells = [0,1].map(j=>({
+      median:i<2 ? pairNumber(s.median[j]) : clock(s.median[j]),
+      rate:s.rates[j]+'% ('+s.wins[j]+'/'+s.n+')'
+    }));
+    summary.push({name:t.fields[i],cells,ties:s.ties});
+  }
+  const details = rounds.map((r,index)=>{
+    const cell = side=>[pairNumber(side.total),pairNumber(side.excluding),r.time ? clock(side.ms) : '—'].join(' / ');
+    return [String(index+1),cell(r.left),cell(r.right),r.time ? t.fields[r.left.manual?2:3] : t.na];
+  });
+  return {names,summary,details,note:t.skipped+' · '+stats.noTime+' / '+rounds.length};
+}
+
+function seriesMarkdown(rounds,lang,generic=false) {
+  const t = experimentText[lang];
+  const {names,summary,details,note} = seriesView(rounds,lang,generic);
+  const table = cells=>'| '+cells.join(' | ')+' |';
+  return ['# BurnReel · '+t.title,'',t.count+' · '+rounds.length,'',t.scope,'',note,'',
+    table(['',...names.map(name=>name+' · '+t.median+' / '+t.rate),t.ties]),'| --- | --- | --- | --- |',
+    ...summary.map(s=>table([s.name,...s.cells.map(c=>c.median+' / '+c.rate),s.ties])),
+    '',t.detail,'',table([t.round,...names,lang==='zh'?'计时方式':'Clock']),'| --- | --- | --- | --- |',
+    ...details.map(table),''].join('\n');
 }
 
 // Handwritten synthetic counters. No transcript data is embedded.
@@ -996,7 +1125,7 @@ Object.assign(ui.en,{
   matched:'I verified the same task, settings and starting point, with comparable coverage and no overlaps.',
   coverage:'Add only separate child sessions not counted in the main file. Up to 8 files per side. Changing views clears the data.',
   repeatedFile:'This file is already counted. Pick a different session.',
-  fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter whole seconds from 1 to 31,536,000.',
+  fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter 0.001 to 31,536,000 seconds, up to three decimal places.',
   noMain:'Open a main file first.',ready:'Local comparison',fileLabel:'Files',
   swapHint:'Drop a main file here'
 });
@@ -1009,7 +1138,7 @@ Object.assign(ui.zh,{
   matched:'已确认任务、设置和起点相同，统计范围一致，没有重复计入子会话。',
   coverage:'只添加主文件尚未计入的独立子会话。每组最多 8 个文件，切换页面会清除数据。',
   repeatedFile:'这份文件已计入，请选择另一份会话。',fileCount:'每组最多 8 个文件，含主会话。',
-  timeInvalid:'请输入 1 到 31,536,000 之间的整数秒数。',noMain:'请先打开主会话。',
+  timeInvalid:'请输入 0.001 到 31,536,000 之间的秒数，最多三位小数。',noMain:'请先打开主会话。',
   ready:'本地对比',fileLabel:'文件数',swapHint:'或将主会话拖入此处'
 });
 
@@ -1017,6 +1146,7 @@ let mode = 'session';
 const sides = ['a','b'];
 const emptyRun = () => ({sessions:[],hashes:[]});
 let runs = [emptyRun(),emptyRun()], pairDemo = false, pairError = '', importing = false, batch = 0;
+const rounds = [];
 
 function setupCard(k,index) {
   const card = node('article',undefined,'runCard');
@@ -1071,8 +1201,8 @@ function setupCard(k,index) {
       wrap.append(input,text);
     } else {
       input.type = 'number';
-      input.inputMode = 'numeric';
-      input.min = '1';
+      input.inputMode = 'decimal';
+      input.min = input.step = '0.001';
       input.max = '31536000';
       text.dataset.t = 'seconds';
       wrap.append(text,input);
@@ -1092,7 +1222,8 @@ function resetChoice(k) {
   $(k+'Pass').checked = $('matched').checked = false;
 }
 
-function clearPair() {
+function clearPair(all = true) {
+  if (all) rounds.length = 0;
   batch++;
   cancel();
   pairError = '';
@@ -1117,7 +1248,7 @@ async function loadRun(index,files,children) {
     const next = runs[index];
     if (next.sessions.length + files.length > 8) throw 'fileCount';
     const pending = [];
-    const seen = new Set(runs.flatMap(r=>r.hashes));
+    const seen = new Set([...runs.flatMap(r=>r.hashes),...rounds.flatMap(r=>r.keys)]);
     for (const file of files) {
       const item = await readLocal(file,true);
       if (epoch !== batch) return;
@@ -1143,7 +1274,8 @@ function pairArgs() {
 
 function renderPair() {
   const names = pairLabels(pairDemo || $('generic').checked), copy = comparisonText[lang];
-  $('generic').disabled = pairDemo;
+  $('generic').disabled = pairDemo || !!rounds.length;
+  $('compareDemo').disabled = !!rounds.length;
   let badSeconds = false;
   sides.forEach((k,i)=>{
     const {sessions} = runs[i], loaded = sessions.length > 0;
@@ -1177,6 +1309,14 @@ function renderPair() {
   $('pairTable').replaceChildren();
   $('verdict').replaceChildren();
   $('pairTip').textContent = '';
+  const result = ready && !error && !pairDemo ? compareRuns(...pairArgs()) : null;
+  const trial = experimentText[lang];
+  const different = result && rounds.length && result.left.provider !== rounds[0].left.provider;
+  const unsafe = result && ![result.left.total,result.right.total].every(Number.isSafeInteger);
+  $('saveRound').textContent = trial.saveRound;
+  $('saveRound').disabled = !result?.tokens || !!different || !!unsafe;
+  $('roundHint').textContent = different ? trial.different : unsafe ? trial.badNumbers : trial.how;
+  renderSeries();
   if (!ready || error) return;
   const view = comparisonView(...pairArgs());
   $('pairSource').textContent = pairDemo ? copy.synthetic : t('ready');
@@ -1195,8 +1335,65 @@ function renderPair() {
   }
 }
 
+function renderSeries() {
+  const t = experimentText[lang], rows = $('roundRows');
+  $('series').hidden = !rounds.length;
+  $('seriesReport').disabled = !rounds.length;
+  for (const id of ['seriesSummary','seriesNote','seriesTitle','roundHead','roundRows']) $(id).replaceChildren();
+  if (!rounds.length) return;
+  const {names,summary,details,note} = seriesView(rounds,lang,$('generic').checked);
+  $('seriesTitle').textContent = t.title+' · '+rounds.length;
+  $('seriesReport').textContent = t.seriesReport;
+  $('seriesNote').textContent = note+'　'+t.scope;
+  for (const metric of summary) {
+    const block = node('section',undefined,'seriesMetric');
+    const heading = node('div',undefined,'row');
+    heading.append(node('strong',metric.name),node('small',t.ties+' '+metric.ties));
+    block.append(heading);
+    metric.cells.forEach((c,i)=>{
+      const line = node('div',undefined,'metricSide');
+      line.append(node('span',names[i]),node('b',t.median+' '+c.median),node('span',t.rate+' '+c.rate));
+      block.append(line);
+    });
+    $('seriesSummary').append(block);
+  }
+  $('roundCaption').textContent = t.detail;
+  const head = node('tr');
+  head.append(...[t.round,...names,''].map(title=>node('th',title)));
+  $('roundHead').append(head);
+  for (const [i,[number,left,right,basis]] of details.entries()) {
+    const tr = node('tr'), action = node('td'), remove = node('button',t.removeRound,'link');
+    remove.setAttribute('aria-label',t.removeRound+' · '+t.round+' '+number);
+    remove.disabled = importing;
+    remove.onclick = () => {
+      rounds.splice(i,1);
+      if (pairError === 'repeatedFile') pairError = '';
+      renderPair();
+      (rows.querySelector('button') ?? $('aPrimaryButton')).focus();
+    };
+    action.append(remove);
+    const title = node('th',number);
+    title.scope = 'row';
+    title.append(node('small',basis));
+    tr.append(title,node('td',left),node('td',right),action);
+    rows.append(tr);
+  }
+}
+
 sides.forEach(setupCard);
-$('compareClear').onclick = clearPair;
+$('saveRound').onclick = () => {
+  if ($('saveRound').disabled || mode !== 'compare') return;
+  const result = compareRuns(...pairArgs());
+  if (!result.tokens || pairDemo || importing) return;
+  rounds.push({...result,keys:runs.flatMap(r=>r.hashes)});
+  clearPair(false);
+  $('seriesReport').focus({preventScroll:true});
+  $('series').scrollIntoView({block:'nearest'});
+};
+$('seriesReport').onclick = () => {
+  if (rounds.length) downloadReport('burnreel-trials.md',seriesMarkdown(rounds,lang,$('generic').checked));
+};
+$('compareClear').onclick = () => clearPair();
 $('generic').onchange = $('matched').onchange = renderPair;
 $('compareReport').onclick = () => downloadReport('burnreel-comparison.md',compareMarkdown(...pairArgs()));
 $('compareDemo').onclick = () => {

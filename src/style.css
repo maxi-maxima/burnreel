@@ -57,6 +57,32 @@ input {color:inherit; font:inherit; accent-color:var(--focus)}
 input[type=checkbox] {width:17px; height:17px; flex:none; margin:0}
 input[type=number] {width:108px; padding:7px; background:var(--paper); border:1px solid var(--edge); border-radius:7px}
 .attest {margin:20px 0; align-items:baseline}
+.recordBar {display:flex; gap:14px; align-items:center; margin-bottom:20px; color:var(--dim); font-size:14px}
+.recordBar button {flex:none; padding:0 14px}
+#series {margin:18px 0 24px}
+#series>.row {flex-wrap:wrap}
+#seriesSummary {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px}
+.seriesMetric {background:var(--night); color:var(--fixed); border-radius:12px; padding:16px}
+.seriesMetric .row {margin-bottom:12px; color:var(--lime)}
+.seriesMetric small {color:var(--quiet)}
+.metricSide {display:flex; flex-wrap:wrap; gap:5px 12px; padding:8px 0; font-size:14px;
+  border-top:1px solid var(--rule); font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.metricSide span:first-child {min-width:100px}
+.metricSide span:last-child {margin-left:auto; color:var(--quiet)}
+#seriesNote,#roundTable {font-size:14px}
+#roundTable {width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; font-variant-numeric:tabular-nums}
+#roundTable th,#roundTable td {padding:10px 5px; border-bottom:1px solid var(--edge); overflow-wrap:anywhere}
+#roundTable th:first-child {width:18%}
+#roundTable th:last-child,#roundTable td:last-child {width:78px; text-align:right}
+#roundTable small {display:block; color:var(--dim); font-weight:400}
+#roundCaption {text-align:left; color:var(--dim); margin-top:14px}
+@media(max-width:980px) {
+  #seriesSummary {grid-template-columns:minmax(0,1fr)}
+  #roundTable {font-size:12px}
+  #roundTable th:last-child,#roundTable td:last-child {width:54px}
+  #roundTable button {font-size:12px; min-height:36px; overflow-wrap:anywhere}
+  .recordBar {flex-wrap:wrap; gap:8px}
+}
 .notice {background:var(--tint); color:var(--ink); border-radius:8px; padding:10px; margin-top:12px}
 #pairSource {color:var(--lime); font-size:14px}
 #verdict {font-size:clamp(16px,1.7vw,22px); font-weight:550; margin:8px 0 18px}

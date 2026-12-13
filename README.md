@@ -30,6 +30,14 @@ The [paired trial card in Chinese](docs/paired-trial.md) includes a reusable tas
 
 The default clock spans the first and last usable time stamps in the main file, including breaks. Parallel child durations are never summed. Supply measured seconds on both sides when the clock is missing or inconsistent. Unconfirmed results, different providers, invalid rows, resets or counting conflicts prevent a winner. Missing calls, mixed models and omitted children may still bias totals. Labels are manual. The built-in comparison is synthetic. Reports contain fixed labels and aggregate measurements.
 
+### Repeat a matched trial
+
+Select **Record round** after checking both deliveries. This saves the pair in memory, resets the two inputs and updates medians and win rates. Keep the same task, provider, settings and side assignments for the whole series. An identical file cannot be counted twice. Use **Remove** to drop a mistaken pair. The example cannot enter a series.
+
+For each metric the smaller observation wins. Each side's win rate is its wins divided by all eligible pairs including ties. Each median uses that side's observations, averaging the middle two for even counts. Total tokens and tokens excluding reads use every recorded pair. Measured seconds (up to three decimal places) and log spans use separate groups. Missing or mismatched clocks skip only the time comparison. Record failures separately and report how many passed. A win rate here describes accepted pairs only.
+
+Select **Export trials** before clearing, changing views or closing the tab. The report includes recorded rounds only. No files, hashes, timestamps or session text are exported.
+
 ## Live watch and next steps
 
 Select **Live watch** and choose a growing JSONL file. The first read establishes a baseline. Keep the tab open. A compatible browser checks file size and modification time about every three seconds and rereads changed files locally. A background tab can be throttled. Use **Select / refresh manually** on the same file where automatic access is unavailable. Stop and clear before changing sessions. Shrinkage, permission loss or stream changes stop tracking. No service runs after closing the page.
@@ -61,6 +69,7 @@ python -m pip install playwright
 python -m playwright install chromium
 python tests/browser.py
 python tests/workflows.py
+python tests/rounds.py
 ```
 
 After downloading a release, compare its SHA-256 to the digest in the same release using `Get-FileHash` on Windows or `shasum -a 256` on macOS. See [release notes](docs/release.md) and the [MIT license](LICENSE).

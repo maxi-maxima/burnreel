@@ -7,7 +7,7 @@ Object.assign(ui.en,{
   matched:'I verified the same task, settings and starting point, with comparable coverage and no overlaps.',
   coverage:'Add only separate child sessions not counted in the main file. Up to 8 files per side. Changing views clears the data.',
   repeatedFile:'This file is already counted. Pick a different session.',
-  fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter whole seconds from 1 to 31,536,000.',
+  fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter 0.001 to 31,536,000 seconds, up to three decimal places.',
   noMain:'Open a main file first.',ready:'Local comparison',fileLabel:'Files',
   swapHint:'Drop a main file here'
 });
@@ -20,7 +20,7 @@ Object.assign(ui.zh,{
   matched:'已确认任务、设置和起点相同，统计范围一致，没有重复计入子会话。',
   coverage:'只添加主文件尚未计入的独立子会话。每组最多 8 个文件，切换页面会清除数据。',
   repeatedFile:'这份文件已计入，请选择另一份会话。',fileCount:'每组最多 8 个文件，含主会话。',
-  timeInvalid:'请输入 1 到 31,536,000 之间的整数秒数。',noMain:'请先打开主会话。',
+  timeInvalid:'请输入 0.001 到 31,536,000 之间的秒数，最多三位小数。',noMain:'请先打开主会话。',
   ready:'本地对比',fileLabel:'文件数',swapHint:'或将主会话拖入此处'
 });
 
@@ -28,6 +28,7 @@ let mode = 'session';
 const sides = ['a','b'];
 const emptyRun = () => ({sessions:[],hashes:[]});
 let runs = [emptyRun(),emptyRun()], pairDemo = false, pairError = '', importing = false, batch = 0;
+const rounds = [];
 
 function setupCard(k,index) {
   const card = node('article',undefined,'runCard');
@@ -82,8 +83,8 @@ function setupCard(k,index) {
       wrap.append(input,text);
     } else {
       input.type = 'number';
-      input.inputMode = 'numeric';
-      input.min = '1';
+      input.inputMode = 'decimal';
+      input.min = input.step = '0.001';
       input.max = '31536000';
       text.dataset.t = 'seconds';
       wrap.append(text,input);
@@ -103,7 +104,8 @@ function resetChoice(k) {
   $(k+'Pass').checked = $('matched').checked = false;
 }
 
-function clearPair() {
+function clearPair(all = true) {
+  if (all) rounds.length = 0;
   batch++;
   cancel();
   pairError = '';
@@ -128,7 +130,7 @@ async function loadRun(index,files,children) {
     const next = runs[index];
     if (next.sessions.length + files.length > 8) throw 'fileCount';
     const pending = [];
-    const seen = new Set(runs.flatMap(r=>r.hashes));
+    const seen = new Set([...runs.flatMap(r=>r.hashes),...rounds.flatMap(r=>r.keys)]);
     for (const file of files) {
       const item = await readLocal(file,true);
       if (epoch !== batch) return;
@@ -154,7 +156,8 @@ function pairArgs() {
 
 function renderPair() {
   const names = pairLabels(pairDemo || $('generic').checked), copy = comparisonText[lang];
-  $('generic').disabled = pairDemo;
+  $('generic').disabled = pairDemo || !!rounds.length;
+  $('compareDemo').disabled = !!rounds.length;
   let badSeconds = false;
   sides.forEach((k,i)=>{
     const {sessions} = runs[i], loaded = sessions.length > 0;
@@ -188,6 +191,14 @@ function renderPair() {
   $('pairTable').replaceChildren();
   $('verdict').replaceChildren();
   $('pairTip').textContent = '';
+  const result = ready && !error && !pairDemo ? compareRuns(...pairArgs()) : null;
+  const trial = experimentText[lang];
+  const different = result && rounds.length && result.left.provider !== rounds[0].left.provider;
+  const unsafe = result && ![result.left.total,result.right.total].every(Number.isSafeInteger);
+  $('saveRound').textContent = trial.saveRound;
+  $('saveRound').disabled = !result?.tokens || !!different || !!unsafe;
+  $('roundHint').textContent = different ? trial.different : unsafe ? trial.badNumbers : trial.how;
+  renderSeries();
   if (!ready || error) return;
   const view = comparisonView(...pairArgs());
   $('pairSource').textContent = pairDemo ? copy.synthetic : t('ready');
@@ -206,8 +217,65 @@ function renderPair() {
   }
 }
 
+function renderSeries() {
+  const t = experimentText[lang], rows = $('roundRows');
+  $('series').hidden = !rounds.length;
+  $('seriesReport').disabled = !rounds.length;
+  for (const id of ['seriesSummary','seriesNote','seriesTitle','roundHead','roundRows']) $(id).replaceChildren();
+  if (!rounds.length) return;
+  const {names,summary,details,note} = seriesView(rounds,lang,$('generic').checked);
+  $('seriesTitle').textContent = t.title+' · '+rounds.length;
+  $('seriesReport').textContent = t.seriesReport;
+  $('seriesNote').textContent = note+'　'+t.scope;
+  for (const metric of summary) {
+    const block = node('section',undefined,'seriesMetric');
+    const heading = node('div',undefined,'row');
+    heading.append(node('strong',metric.name),node('small',t.ties+' '+metric.ties));
+    block.append(heading);
+    metric.cells.forEach((c,i)=>{
+      const line = node('div',undefined,'metricSide');
+      line.append(node('span',names[i]),node('b',t.median+' '+c.median),node('span',t.rate+' '+c.rate));
+      block.append(line);
+    });
+    $('seriesSummary').append(block);
+  }
+  $('roundCaption').textContent = t.detail;
+  const head = node('tr');
+  head.append(...[t.round,...names,''].map(title=>node('th',title)));
+  $('roundHead').append(head);
+  for (const [i,[number,left,right,basis]] of details.entries()) {
+    const tr = node('tr'), action = node('td'), remove = node('button',t.removeRound,'link');
+    remove.setAttribute('aria-label',t.removeRound+' · '+t.round+' '+number);
+    remove.disabled = importing;
+    remove.onclick = () => {
+      rounds.splice(i,1);
+      if (pairError === 'repeatedFile') pairError = '';
+      renderPair();
+      (rows.querySelector('button') ?? $('aPrimaryButton')).focus();
+    };
+    action.append(remove);
+    const title = node('th',number);
+    title.scope = 'row';
+    title.append(node('small',basis));
+    tr.append(title,node('td',left),node('td',right),action);
+    rows.append(tr);
+  }
+}
+
 sides.forEach(setupCard);
-$('compareClear').onclick = clearPair;
+$('saveRound').onclick = () => {
+  if ($('saveRound').disabled || mode !== 'compare') return;
+  const result = compareRuns(...pairArgs());
+  if (!result.tokens || pairDemo || importing) return;
+  rounds.push({...result,keys:runs.flatMap(r=>r.hashes)});
+  clearPair(false);
+  $('seriesReport').focus({preventScroll:true});
+  $('series').scrollIntoView({block:'nearest'});
+};
+$('seriesReport').onclick = () => {
+  if (rounds.length) downloadReport('burnreel-trials.md',seriesMarkdown(rounds,lang,$('generic').checked));
+};
+$('compareClear').onclick = () => clearPair();
 $('generic').onchange = $('matched').onchange = renderPair;
 $('compareReport').onclick = () => downloadReport('burnreel-comparison.md',compareMarkdown(...pairArgs()));
 $('compareDemo').onclick = () => {

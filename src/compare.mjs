@@ -12,8 +12,9 @@ export function summarizeRun(run) {
   const primary = run.sessions[0];
   const manual = run.seconds != null && run.seconds !== '';
   const seconds = Number(run.seconds);
-  const ms = manual ? (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 31536000
-    ? seconds * 1000 : null) : primary.elapsedMs;
+  const measured = Math.round(seconds*1000);
+  const ms = manual ? (seconds > 0 && seconds <= 31536000 && measured/1000 === seconds
+    ? measured : null) : primary.elapsedMs;
   const totals = {total:0,fresh:0,cached:0,output:0,calls:0,waits:0,files:run.sessions.length,
     provider:primary.provider, ms, manual, pass:!!run.pass, incomplete:false};
   for (const s of run.sessions) {
@@ -111,4 +112,89 @@ export function compareMarkdown(a,b,matched,lang,generic=false,demo=false) {
   return ['# BurnReel · '+t.title, '', demo ? '**'+t.synthetic+'**' : '',
     t.basis+' · '+(matched?t.yes:t.no), '', ...output, '',
     table(['',...names]),'| --- | ---: | ---: |',...rows.map(table),'',next,'',t.scope,''].join('\n');
+}
+
+function median(values) {
+  if (!values.length) return null;
+  values.sort((a,b)=>a-b);
+  const middle = Math.floor(values.length/2);
+  const low = values[middle-1];
+  return values.length%2 ? values[middle] : low+(values[middle]-low)/2;
+}
+
+function score(rounds,key) {
+  const n = rounds.length, wins = [0,0];
+  for (const {left,right} of rounds) {
+    if (left[key] < right[key]) wins[0]++;
+    if (right[key] < left[key]) wins[1]++;
+  }
+  const medians = ['left','right'].map(side=>median(rounds.map(r=>r[side][key])));
+  return {n,median:medians,wins,rates:wins.map(w=>n ? Math.round(1000*w/n)/10 : null),
+    ties:n-wins[0]-wins[1]};
+}
+
+export function seriesStats(rounds) {
+  for (const r of rounds) {
+    if (!r.tokens || r.reason || !r.left.pass || !r.right.pass || r.left.incomplete || r.right.incomplete ||
+        ![r.left.total,r.right.total,r.left.excluding,r.right.excluding].every(Number.isSafeInteger))
+      throw new Error('INELIGIBLE');
+    if (r.left.provider !== r.right.provider || r.left.provider !== rounds[0].left.provider)
+      throw new Error('PROVIDER');
+  }
+  const timed = rounds.filter(r=>r.time && r.left.manual === r.right.manual);
+  return {total:score(rounds,'total'),excluding:score(rounds,'excluding'),
+    measured:score(timed.filter(r=>r.left.manual),'ms'),span:score(timed.filter(r=>!r.left.manual),'ms'),
+    noTime:rounds.length-timed.length};
+}
+
+const experimentText = {
+  en:{
+    title:'Paired trials',saveRound:'Record round',seriesReport:'Export trials',removeRound:'Remove',
+    how:'Confirm both results, then record the round. Only use the same task and settings throughout.',
+    scope:'Wins ÷ eligible pairs. Lower wins. Ties count in the denominator. Times use matching clocks only.',
+    fields:['Total tokens','Excluding reads','Measured time','Log span'],round:'Round',ties:'Ties',
+    median:'Median',rate:'Win rate',na:'No matching time',skipped:'Pairs without comparable time',
+    different:'Use the same provider across rounds or start a new series.',count:'Recorded pairs',
+    detail:'Total / excluding reads / time', badNumbers:'Counts are outside the supported range.'
+  },
+  zh:{
+    title:'多轮实验汇总',saveRound:'记录本轮',seriesReport:'导出多轮报告',removeRound:'移除',
+    how:'双方通过验收后记录本轮。后续各轮请保持任务和设置一致。',count:'已记录轮数',
+    scope:'胜率按胜场除以有效轮数计算。数值较小者胜，平局也计入分母。耗时只在相同计时方式下比较。',
+    fields:['Token 总量','排除缓存读取','实测耗时','记录跨度'],round:'轮次',ties:'平局',
+    median:'中位数',rate:'胜率',na:'无可比耗时',skipped:'耗时不可比的轮数',
+    different:'请使用与前几轮相同的工具，或清空后重新开始。',detail:'总量 / 排除缓存读取 / 耗时',
+    badNumbers:'用量超出可精确统计的范围。'
+  }
+};
+
+export function seriesView(rounds,lang,generic=false) {
+  const t = experimentText[lang], names = pairLabels(generic), stats = seriesStats(rounds);
+  const clock = n => (n/1000).toLocaleString('en-US',{maximumFractionDigits:4})+(lang==='zh'?' 秒':' s');
+  const summary = [];
+  for (const [i,key] of ['total','excluding','measured','span'].entries()) {
+    const s = stats[key];
+    if (!s.n) continue;
+    const cells = [0,1].map(j=>({
+      median:i<2 ? pairNumber(s.median[j]) : clock(s.median[j]),
+      rate:s.rates[j]+'% ('+s.wins[j]+'/'+s.n+')'
+    }));
+    summary.push({name:t.fields[i],cells,ties:s.ties});
+  }
+  const details = rounds.map((r,index)=>{
+    const cell = side=>[pairNumber(side.total),pairNumber(side.excluding),r.time ? clock(side.ms) : '—'].join(' / ');
+    return [String(index+1),cell(r.left),cell(r.right),r.time ? t.fields[r.left.manual?2:3] : t.na];
+  });
+  return {names,summary,details,note:t.skipped+' · '+stats.noTime+' / '+rounds.length};
+}
+
+export function seriesMarkdown(rounds,lang,generic=false) {
+  const t = experimentText[lang];
+  const {names,summary,details,note} = seriesView(rounds,lang,generic);
+  const table = cells=>'| '+cells.join(' | ')+' |';
+  return ['# BurnReel · '+t.title,'',t.count+' · '+rounds.length,'',t.scope,'',note,'',
+    table(['',...names.map(name=>name+' · '+t.median+' / '+t.rate),t.ties]),'| --- | --- | --- | --- |',
+    ...summary.map(s=>table([s.name,...s.cells.map(c=>c.median+' / '+c.rate),s.ties])),
+    '',t.detail,'',table([t.round,...names,lang==='zh'?'计时方式':'Clock']),'| --- | --- | --- | --- |',
+    ...details.map(table),''].join('\n');
 }

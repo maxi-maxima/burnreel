@@ -1,17 +1,17 @@
-## BurnReel 0.2.0
+## BurnReel 0.3.0
 
-Download **burnreel-0.2.0.html**, verify it with **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.3.0.html**, verify it with **SHA256SUMS.txt** and open it offline.
 
-- Compare two runs of one task, including separate child sessions. Confirm equivalent inputs and acceptance before comparing tokens and elapsed time. Choose Aegis and Superpowers or neutral A/B labels.
-- Watch one growing JSONL file for waits, cache drops, spikes and a token limit. The page must stay open. Where the file picker is unavailable, reselect the file manually.
-- Read measured next steps in the inspector and Markdown report. All analysis stays in the browser. A sample comparison is illustrative only.
+- Record each accepted pair and see medians and win rates update automatically. Review total tokens, tokens excluding cache reads and elapsed time separately.
+- Ties stay in the denominator. Measured time and log spans are separate. Missing times do not disqualify token comparisons.
+- Reusing an identical file across rounds is blocked. Remove a mistaken round or export all recorded pairs to Markdown before leaving Compare. Nothing is saved in the browser.
 
 ### 中文
 
-1. 对比同一任务的两次运行，可补充独立子会话。可选 Aegis 和 Superpowers 或 A/B 标签。确认条件一致、两边都验收通过后，分别比较用量和耗时。附[配对测试卡](https://github.com/maxi-maxima/burnreel/blob/v0.2.0/docs/paired-trial.md)。
-2. 选择正在增长的文件，保持页面打开，即可在页面内查看连续等待、缓存占比下降、用量突增和总量提醒。不支持自动跟踪时可手动重选。
-3. 根据观测数据给出优化建议，可随报告离线导出。模拟示例不代表实际测试结果。
+1. 在多会话对比中点“记录本轮”，自动汇总多组结果。分别查看总 Token、排除缓存读取的用量和耗时的中位数与胜率。
+2. 平局计入分母，双方均不记胜。实测耗时和记录跨度分开统计，时间缺失的轮次仍可比较用量。
+3. 跨轮拒绝重复文件，支持移除误录轮次。切换页面前请导出多轮报告，浏览器不会保存记录。
 
-下载 **burnreel-0.2.0.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。请勿分享真实会话。
+下载 **burnreel-0.3.0.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
-[Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)
+[Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [配对测试卡](https://github.com/maxi-maxima/burnreel/blob/v0.3.0/docs/paired-trial.md)
