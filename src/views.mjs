@@ -1,4 +1,9 @@
 Object.assign(ui.en,{
+  releaseToggle:'Check release readiness (optional)',
+  releaseHelp:'Enter both first-build results for the agreed package and entry points, then the module checks. Direct release requires both checks, acceptance and no defects, omissions or rework. Retest both checks after rework.',
+  releaseError:'Complete both release checks for each side and any required retests.',
+  Artifact:'First package compatible',Deps:'First dependency checks',Recheck:'Both checks after rework',
+  checkPending:'Select',checkPass:'Pass',checkFail:'Fail',
   Regressions:'Of these, regressions (optional)',
   regressionHelp:'Count defects that broke previously passing behavior. Enter zero if checked and clear, or leave both fields blank if untested.',
   regressionError:'Enter both regression counts or leave both blank. Use whole numbers from zero to the initial defect count for each side.',
@@ -20,6 +25,11 @@ Object.assign(ui.en,{
   swapHint:'Drop a main file here'
 });
 Object.assign(ui.zh,{
+  releaseToggle:'记录发布检查（选填）',
+  releaseHelp:'按约定检查首版的打包路径、产物与入口，再检查模块依赖。两项和验收都通过，且无缺陷、无遗漏、无返工，才算首版可直接发布。返工后需复验两项。',
+  releaseError:'请填完双方的发布检查结果，有返工的一侧还需填写复验结果。',
+  Artifact:'首版发布兼容性',Deps:'首版模块依赖',Recheck:'返工后两项复验',
+  checkPending:'请选择',checkPass:'通过',checkFail:'未通过',
   Regressions:'其中回归缺陷数（选填）',
   regressionHelp:'原版通过、改动后失败的缺陷算回归。已核验且没有回归填 0，未检验请两边都留空。',
   regressionError:'回归缺陷数请两边同时填写或同时留空。每边填非负整数，不能超过该侧首版缺陷数。',
@@ -43,6 +53,7 @@ Object.assign(ui.zh,{
 let mode = 'session';
 const sides = ['a','b'];
 const auditCounts = ['Defects','Regressions','Rework','Missing'];
+const releaseFields = ['Artifact','Deps','Recheck'];
 const emptyRun = () => ({sessions:[],hashes:[],error:''});
 let runs = [emptyRun(),emptyRun()], pairDemo = false, importing = false, batch = 0;
 const rounds = [];
@@ -117,11 +128,21 @@ function setupCard(k,index) {
   const group = node('fieldset'), legend = node('legend');
   legend.id = k+'QualityName';
   group.append(legend);
-  for (const field of [...auditCounts,'Failed']) {
-    const label = node('label'), input = node('input'), title = node('span');
+  for (const field of [...auditCounts,...releaseFields,'Failed']) {
+    const check = releaseFields.includes(field);
+    const label = node('label'), input = node(check?'select':'input'), title = node('span');
     title.dataset.t = field;
     input.id = k+field;
-    if (field === 'Failed') {
+    if (check) {
+      for (const [value,key] of [['','checkPending'],['pass','checkPass'],['fail','checkFail']]) {
+        const option = node('option');
+        option.value = value;
+        option.dataset.t = key;
+        input.append(option);
+      }
+      input.setAttribute('aria-describedby','releaseHelp releaseError');
+      label.append(title,input);
+    } else if (field === 'Failed') {
       input.type = 'checkbox';
       label.append(input,title);
     } else {
@@ -131,6 +152,7 @@ function setupCard(k,index) {
     }
     input.oninput = () => {
       if (field !== 'Failed') $(k+'Failed').checked = $('matched').checked = false;
+      if (field === 'Rework') $(k+'Recheck').value = '';
       $(k+'Pass').checked = false;
       renderPair();
     };
@@ -141,7 +163,7 @@ function setupCard(k,index) {
 
 function resetAudit(k) {
   $(k+'Failed').checked = false;
-  for (const key of auditCounts) $(k+key).value = '';
+  for (const key of [...auditCounts,...releaseFields]) $(k+key).value = '';
 }
 
 function resetChoice(k) {
@@ -157,6 +179,7 @@ function clearPair(all = true) {
   pairDemo = importing = false;
   runs = [emptyRun(),emptyRun()];
   $('qualityToggle').checked = false;
+  $('releaseToggle').checked = false;
   $('requirements').value = '';
   sides.forEach(resetChoice);
   renderPair();
@@ -199,7 +222,9 @@ async function loadRun(index,files,children) {
 
 function pairArgs() {
   const enabled = $('qualityToggle').checked;
+  const checked = id => $(id).value ? $(id).value==='pass' : null;
   const quality = k => enabled ? {defects:$(k+'Defects').valueAsNumber,rework:$(k+'Rework').valueAsNumber,
+    release:$('releaseToggle').checked ? {artifact:checked(k+'Artifact'),deps:checked(k+'Deps'),recheck:checked(k+'Recheck')} : null,
     regressions:$(k+'Regressions').value === '' ? null : $(k+'Regressions').valueAsNumber,
     missing:$(k+'Missing').valueAsNumber,requirements:$('requirements').valueAsNumber} : null;
   return [...runs.map((run,i)=>({...run,pass:$(sides[i]+'Pass').checked,
@@ -237,12 +262,23 @@ function renderPair() {
   const enabled = $('qualityToggle').checked;
   $('qualityToggle').disabled = pairDemo || importing;
   $('qualityPanel').hidden = !enabled;
+  const release = enabled && $('releaseToggle').checked;
+  $('releaseToggle').disabled = importing || pairDemo;
+  $('releaseHelp').hidden = !release;
+  let releaseError = false;
   $('requirements').disabled = importing;
   let invalid = !$('requirements').validity.valid;
   const entered = sides.filter(k=>$(k+'Regressions').value !== '').length;
   let regressionError = ready && entered === 1;
   for (const [i,k] of sides.entries()) {
     $(k+'QualityName').textContent = names[i];
+    for (const key of releaseFields) {
+      const input = $(k+key);
+      const active = release && (key!=='Recheck' || $(k+'Rework').valueAsNumber>0);
+      input.parentNode.hidden = !active;
+      input.disabled = !active || !runs[i].sessions.length || importing;
+      releaseError ||= ready && active && !input.value;
+    }
     for (const key of [...auditCounts,'Failed']) {
       const input = $(k+key);
       input.disabled = !runs[i].sessions.length || importing;
@@ -254,7 +290,8 @@ function renderPair() {
   }
   $('qualityError').hidden = !enabled || !invalid;
   $('regressionError').hidden = !enabled || !regressionError;
-  invalid ||= regressionError;
+  $('releaseError').hidden = !releaseError;
+  invalid ||= regressionError || releaseError;
   $('matched').disabled = !ready || pairDemo;
   $('compareLoading').hidden = !importing;
   const pairError = importing ? '' : runs.map((r,i)=>r.error ? names[i]+' · '+t(r.error) : '').filter(Boolean).join(' / ');
@@ -275,7 +312,7 @@ function renderPair() {
   $('saveRound').textContent = trial.saveRound;
   $('saveRound').disabled = !(result?.tokens || result?.qualityOnly) || !!different || !!unsafe || (enabled && invalid);
   $('roundHint').textContent = different ? trial.different : unsafe ? trial.badNumbers :
-    result?.qualityOnly ? copy.failed : result?.reason==='quality' ? copy.quality : trial.how;
+    result?.qualityOnly ? copy[result.reason] : result?.reason==='quality' ? copy.quality : trial.how;
   renderSeries();
   if (!ready || error) return;
   const view = comparisonView(...pairArgs());
@@ -284,14 +321,18 @@ function renderPair() {
   $('pairTip').hidden = !view.next;
   $('pairTip').textContent = view.next;
   $('verdict').append(...view.output.map(line=>node('p',line)));
-  for (const [i,row] of [['',...view.names],...view.rows].entries()) {
+  appendComparisonRows($('pairTable'),['',...view.names],view.rows);
+}
+
+function appendComparisonRows(table,header,rows) {
+  for (const [i,row] of [header,...rows].entries()) {
     const tr = node('tr');
     row.forEach((value,j)=>{
       const cell = node(!i || !j ? 'th' : 'td',value);
       if (cell.tagName === 'TH') cell.scope = i ? 'row' : 'col';
       tr.append(cell);
     });
-    $('pairTable').append(tr);
+    table.append(tr);
   }
 }
 
@@ -299,9 +340,16 @@ function renderSeries() {
   const t = experimentText[lang], rows = $('roundRows');
   $('series').hidden = !rounds.length;
   $('seriesReport').disabled = !rounds.length;
+  const releaseTable = $('releaseSummary');
+  releaseTable.replaceChildren();
+  releaseTable.hidden = true;
   for (const id of ['seriesSummary','seriesNote','seriesTitle','roundHead','roundRows']) $(id).replaceChildren();
   if (!rounds.length) return;
-  const {names,summary,details,note,detail} = seriesView(rounds,lang,$('generic').checked);
+  const {names,summary,details,note,detail,releaseRows} = seriesView(rounds,lang,$('generic').checked);
+  if (releaseRows.length) {
+    releaseTable.hidden = false;
+    appendComparisonRows(releaseTable,[lang==='zh'?'发布检查':'Release checks',...names],releaseRows);
+  }
   $('seriesTitle').textContent = t.title+' · '+rounds.length;
   $('seriesReport').textContent = t.seriesReport;
   $('seriesNote').textContent = note+'\n'+t.scope;
@@ -340,12 +388,15 @@ function renderSeries() {
 }
 
 sides.forEach(setupCard);
-$('qualityToggle').onchange = $('requirements').oninput = () => {
+$('releaseToggle').onchange = $('qualityToggle').onchange = $('requirements').oninput = () => {
   $('matched').checked = false;
   for (const k of sides) $(k+'Pass').checked = $(k+'Failed').checked = false;
   if (!$('qualityToggle').checked) {
     sides.forEach(resetAudit);
+    $('releaseToggle').checked = false;
     $('requirements').value = '';
+  } else if (!$('releaseToggle').checked) {
+    for (const k of sides) for (const key of releaseFields) $(k+key).value = '';
   }
   renderPair();
 };

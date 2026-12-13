@@ -52,7 +52,10 @@
         <label><span data-t="requirements"></span>
           <input type="number" id="requirements" min="1" max="1000000" inputmode="numeric">
         </label>
+        <label><input id="releaseToggle" type="checkbox"><span data-t="releaseToggle"></span></label>
+        <p class="sub" id="releaseHelp" hidden data-t="releaseHelp"></p>
         <div id="qualityCards"></div>
+        <p id="releaseError" class="notice" role="alert" hidden data-t="releaseError"></p>
         <p id="qualityError" class="notice" role="alert" hidden data-t="qualityError"></p>
         <p id="regressionError" class="notice" role="alert" hidden data-t="regressionError"></p>
       </div>
@@ -70,6 +73,7 @@
         <h2 id="seriesTitle" aria-live="polite"></h2>
         <button id="seriesReport" class="link"></button>
       </div>
+      <table id="releaseSummary" hidden></table>
       <div id="seriesSummary"></div>
       <p id="seriesNote" class="sub"></p>
       <table id="roundTable">

@@ -96,3 +96,48 @@ test('regression counts have their own denominator and include failed reviews wi
   delete invalid.right.regressions;
   assert.throws(()=>seriesStats([invalid]),/INELIGIBLE/);
 });
+
+const gate = (artifact=true,deps=true,rework=0,recheck=null) =>
+  ({...q(rework, rework, 0),release:{artifact,deps,recheck}});
+
+test('release checks are paired, optional, and require an explicit retest after rework',()=>{
+  for (const bad of [q(0,0,0),gate('true'),gate(true,null),gate(false,false,1),gate(true,true,0,true)]) {
+    assert.equal(pair(gate(),bad).reason,'quality');
+  }
+  const noAudit = pair(q(0,0,0),q(0,0,0));
+  assert.equal(seriesStats([noAudit]).release.n,0);
+  assert.doesNotMatch(seriesMarkdown([noAudit],'zh'),/发布/);
+  const pending = compareMarkdown({...run(1,gate()),pass:false},run(2,gate()),true,'zh');
+  assert.match(pending,/首版可直接发布.*未确认/);
+  const blocked = pair(gate(false),gate());
+  assert.equal(blocked.qualityOnly,true);
+  assert.equal(blocked.tokens,null);
+  assert.equal(blocked.left.ready,false);
+  assert.equal(pair({...gate(),missing:1},gate()).left.direct,false);
+  assert.equal(pair({...gate(),defects:1},gate()).left.direct,false);
+  assert.equal(pair(gate(),gate(),true).left.direct,false);
+  assert.equal(pair(gate(true,true,1,false),gate()).qualityOnly,true);
+});
+
+test('a valid retest restores eligibility but never changes first-delivery release rates',()=>{
+  const list = [pair(),pair(gate(),gate()),pair(gate(false,true,1,true),gate(true,false,1,true)),
+    pair(gate(true,false),gate())];
+  const s = seriesStats(list);
+  assert.equal(s.total.n,3);
+  assert.equal(s.release.n,3);
+  assert.deepEqual(s.release.artifact,[2,3]);
+  assert.deepEqual(s.release.deps,[2,2]);
+  assert.deepEqual(s.release.direct,[1,2]);
+  assert.deepEqual(s.release.ready,[2,3]);
+  assert.deepEqual(s.release.wins,[0,1]);
+  assert.equal(s.release.ties,2);
+  for(const lang of ['en','zh']) {
+    const doc=seriesMarkdown(list,lang);
+    assert.match(doc,lang==='zh'?/首版可直接发布 1\/3.*33.3%/:/Direct release 1\/3.*33.3%/);
+    assert.match(doc,lang==='zh'?/仅一方首版可直接发布时/:/If only one side can ship immediately/);
+    assert.doesNotMatch(doc,/undefined|NaN|null/);
+  }
+  const forged=structuredClone(list[3]);
+  forged.left.ready=true;
+  assert.throws(()=>seriesStats([forged]),/INELIGIBLE/);
+});

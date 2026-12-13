@@ -65,11 +65,19 @@ input[type=number] {width:108px; padding:7px; background:var(--paper); border:1p
 #qualityCards label {justify-content:space-between; flex-wrap:wrap; margin:6px 0}
 #qualityCards label:last-child {justify-content:start; margin-top:12px}
 #qualityPanel>label {flex-wrap:wrap}
+#qualityCards select {font:inherit; color:inherit; border:1px solid var(--edge); border-radius:6px; padding:6px; background:var(--paper)}
+#releaseHelp {margin-top:6px}
 @media(max-width:780px) {#qualityCards {grid-template-columns:minmax(0,1fr)}}
 .recordBar {display:flex; gap:14px; align-items:center; margin-bottom:20px; color:var(--dim); font-size:14px}
 .recordBar button {flex:none; padding:0 14px}
 #series {margin:18px 0 24px}
 #series>.row {flex-wrap:wrap}
+#releaseSummary {margin-top:14px; width:100%; table-layout:fixed; border-collapse:collapse;
+  text-align:right; font-variant-numeric:tabular-nums; background:var(--white)}
+#releaseSummary th,#releaseSummary td {padding:9px; overflow-wrap:anywhere; border-bottom:1px solid var(--edge)}
+#releaseSummary th:first-child {width:36%; text-align:left}
+#releaseSummary tr:nth-last-child(-n+2) {color:var(--key); background:var(--tint); font-weight:650}
+@media(max-width:480px) {#releaseSummary {font-size:13px} #releaseSummary th,#releaseSummary td {padding:6px 3px}}
 #seriesSummary {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px}
 .seriesMetric {background:var(--night); color:var(--fixed); border-radius:12px; padding:16px}
 .seriesMetric .row {margin-bottom:12px; color:var(--lime)}

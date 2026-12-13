@@ -34,7 +34,7 @@ The default clock spans the first and last usable time stamps in the main file, 
 
 Select **Record round** after checking both deliveries. This saves the pair in memory, resets the two inputs and updates medians and win rates. Keep the same task, provider, settings and side assignments for the whole series. An identical file cannot be counted twice. Use **Remove** to drop a mistaken pair. The example cannot enter a series.
 
-For each metric the smaller observation wins. Each side's win rate is its wins divided by all eligible pairs including ties. Each median uses that side's observations, averaging the middle two for even counts. Only pairs where both sides passed final acceptance count toward token and time comparisons. Measured seconds (up to three decimal places) and log spans use separate groups. Missing or mismatched clocks skip only the time comparison.
+Lower values win on usage, time, defects, rework and omissions within each pair. Each side's win rate is its wins divided by all eligible pairs including ties. Each median uses that side's observations, averaging the middle two for even counts. Only pairs where both sides passed final acceptance and any selected release checks count toward token and time comparisons. Measured seconds (up to three decimal places) and log spans use separate groups. Missing or mismatched clocks skip only the time comparison.
 
 ### Record delivery quality
 
@@ -52,6 +52,12 @@ Enter zero only after checking. Skip the optional section for unreviewed pairs. 
 Quality summaries use only pairs with complete quality checks. They show total defects, total rework and pooled omissions (sum missed ÷ sum required) alongside per-round medians. For example, missing 1 of 4 and 0 of 6 gives a pooled rate of 10% and a median rate of 12.5%.
 
 Regression counts have their own denominator. Enter the counts for both sides, including zero if verified, or leave both blank. The summary uses only checked pairs. For instance, if two of three defects break existing behavior, enter 3 defects and 2 regressions. A failure already present in the baseline does not count as a regression.
+
+### Check release readiness
+
+Agree on the packaging command, output paths, entry points and module dependency rules before starting. Under quality checks, select **Check release readiness** and enter both first-build results for each side. BurnReel summarizes your evidence. It never scans source code or publishes a build.
+
+Direct release requires acceptance, both checks and zero defects, omissions and revisions. After rework, include all attempts in usage and measured time. Repeat both checks and enter their combined result. A successful retest and final acceptance restore eligibility without changing the first result. If either side remains blocked, the round counts only toward quality. Rates use pairs with release checks. A sole direct release wins the round on this measure. Otherwise it is a tie.
 
 Select **Export trials** before clearing, changing views or closing the tab. The report includes recorded rounds only. No files, hashes, timestamps or session text are exported.
 

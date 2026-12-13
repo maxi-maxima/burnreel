@@ -37,11 +37,32 @@ function reviewed(q) {
   if (![defects,rework,missing,requirements].every(n=>Number.isSafeInteger(n) && n>=0 && n<=1000000)
       || !requirements || missing>requirements) return null;
   if (regressions != null && (!Number.isSafeInteger(regressions) || regressions<0 || regressions>defects)) return null;
-  return {defects,rework,missing,requirements,omission:missing*100/requirements,regressions:regressions ?? null};
+  let release = null;
+  if (q.release != null) {
+    const {artifact,deps,recheck=null} = q.release;
+    if (typeof artifact!=='boolean' || typeof deps!=='boolean' ||
+        (rework ? typeof recheck!=='boolean' : recheck!==null)) return null;
+    release = {artifact,deps,recheck};
+  }
+  return {defects,rework,missing,requirements,omission:missing*100/requirements,regressions:regressions ?? null,release};
 }
 
 function sameReview(a,b) {
-  return !!a && !!b && a.requirements===b.requirements && (a.regressions==null)===(b.regressions==null);
+  return !!a && !!b && a.requirements===b.requirements && (a.regressions==null)===(b.regressions==null)
+    && !!a.release===!!b.release;
+}
+
+function readiness(side) {
+  if (!side.release) return {};
+  if (!side.pass && !side.fail) return {direct:null,ready:null};
+  const {artifact,deps,recheck} = side.release;
+  const direct = side.pass && artifact && deps && !side.defects && !side.missing && !side.rework;
+  return {direct,ready:side.rework ? side.pass && recheck : direct};
+}
+
+function deliveryReason(left,right) {
+  if (left.fail || right.fail) return 'failed';
+  return left.ready===false || right.ready===false ? 'blocked' : '';
 }
 
 export function compareRuns(a,b,matched) {
@@ -53,13 +74,14 @@ export function compareRuns(a,b,matched) {
   if (audited) {
     Object.assign(left,qa,{fail:!!a.fail});
     Object.assign(right,qb,{fail:!!b.fail});
+    for (const side of [left,right]) Object.assign(side,readiness(side));
   }
   const reason = left.provider !== right.provider ? 'providers'
     : left.incomplete || right.incomplete ? 'incomplete'
     : invalid ? 'quality'
     : !matched || !(left.pass || left.fail) || !(right.pass || right.fail) ? 'pending'
-    : left.fail || right.fail ? 'failed' : '';
-  return {left,right,reason,audited,qualityOnly:reason==='failed',
+    : deliveryReason(left,right);
+  return {left,right,reason,audited,qualityOnly:reason==='failed' || reason==='blocked',
     tokens:reason ? null : lower(left.total,right.total),
     time:!reason && left.ms && right.ms && left.manual === right.manual ? lower(left.ms,right.ms) : null};
 }
@@ -68,6 +90,10 @@ const comparisonText = {
   en:{
     quality:'Enter matching, complete quality checks for both runs.',
     failed:'At least one delivery failed. Only quality metrics count for this pair.',
+    blocked:'At least one delivery is not ready to release. Only quality metrics count for this pair.',
+    releaseLabels:['First package compatible','First dependency checks passed','Direct release','Release recheck after rework','Ready at final review'],
+    negative:'No',releaseCount:'Pairs with release checks',directWins:'Direct release wins',
+    releaseRule:'If only one side can ship immediately, it wins on direct release. Otherwise the pair ties.',
     failedLabel:'Failed', qualityLabels:['Defects at first delivery','Rework rounds','Requirements missed at first delivery'],
     regressionLabel:'Regressions at first delivery',regressionCount:'Regression pairs',regressionTotal:'Total regressions',
     regressionDetail:'Regressions (included in defects)',
@@ -87,6 +113,10 @@ const comparisonText = {
   zh:{
     quality:'请完整填写两边的质量数据，并使用同一份需求清单。',
     failed:'有交付未通过验收，本轮只比较质量，不判定用量和速度胜负。',
+    blocked:'有交付未满足发布条件，本轮只比较质量，不判定用量和速度胜负。',
+    releaseLabels:['首版发布兼容性','首版模块依赖通过','首版可直接发布','返工后发布复验','最终可发布'],
+    negative:'否',releaseCount:'发布检查配对数',directWins:'首版直发胜场',
+    releaseRule:'仅一方首版可直接发布时，该方赢得直发比较，其他情况记平局。',
     failedLabel:'未通过',qualityLabels:['首版缺陷数','返工次数','首版需求遗漏率'],
     regressionLabel:'首版回归缺陷数',regressionCount:'回归配对数',regressionTotal:'回归缺陷合计',
     regressionDetail:'回归缺陷数（已含在缺陷中）',
@@ -114,6 +144,13 @@ function auditPercent(n) {
   return Number(n.toFixed(2))+'%';
 }
 const omissionText = x => x.missing+'/'+x.requirements+' ('+auditPercent(x.omission)+')';
+
+function releaseCells(side,t) {
+  if (!side.release) return t.releaseLabels.map(()=>'—');
+  const {artifact,deps,recheck} = side.release;
+  return [artifact,deps,side.direct,recheck,side.ready].map((v,i)=>
+    v==null ? i===3 ? '—' : t.no : v ? t.yes : t.negative);
+}
 
 export function comparisonView(a,b,matched,lang,generic=false) {
   const t = comparisonText[lang], names = pairLabels(generic);
@@ -154,6 +191,11 @@ export function comparisonView(a,b,matched,lang,generic=false) {
     l.push(String(result.left.regressions));
     r.push(String(result.right.regressions));
   }
+  if (result.audited && result.left.release) {
+    fields.push(...t.releaseLabels);
+    l.push(...releaseCells(result.left,t));
+    r.push(...releaseCells(result.right,t));
+  }
   return {names,output,next,rows:fields.map((label,i)=>[label,l[i],r[i]])};
 }
 
@@ -185,11 +227,27 @@ function score(rounds,key) {
     ties:n-wins[0]-wins[1]};
 }
 
+function releaseStats(rounds) {
+  const checked = rounds.filter(r=>r.audited && r.left.release);
+  const count = f=>['left','right'].map(k=>checked.filter(r=>f(r[k])).length);
+  const wins = [0,0];
+  for (const {left,right} of checked) {
+    if (left.direct!==right.direct) wins[left.direct?0:1]++;
+  }
+  return {n:checked.length,artifact:count(s=>s.release.artifact),deps:count(s=>s.release.deps),
+    direct:count(s=>s.direct),ready:count(s=>s.ready),wins,ties:checked.length-wins[0]-wins[1]};
+}
+
 export function seriesStats(rounds) {
   for (const r of rounds) {
-    const accepted = r.tokens && !r.reason && r.left.pass && r.right.pass;
-    const failed = r.qualityOnly && r.reason==='failed' && r.audited && !r.tokens && !r.time &&
-      [r.left,r.right].every(side=>side.pass!==side.fail) && (r.left.fail || r.right.fail);
+    for (const side of [r.left,r.right]) {
+      const {direct,ready} = readiness(side);
+      if ((side.release && !r.audited) || side.direct!==direct || side.ready!==ready ||
+          (r.audited && side.pass===side.fail)) throw new Error('INELIGIBLE');
+    }
+    const reason = deliveryReason(r.left,r.right);
+    const accepted = r.tokens && !r.qualityOnly && !r.reason && !reason && r.left.pass && r.right.pass;
+    const failed = r.qualityOnly && reason && r.reason===reason && r.audited && !r.tokens && !r.time;
     if ((!accepted && !failed) || r.left.incomplete || r.right.incomplete ||
         (r.audited && !sameReview(reviewed(r.left),reviewed(r.right))) ||
         ![r.left.total,r.right.total,r.left.excluding,r.right.excluding].every(Number.isSafeInteger))
@@ -210,7 +268,7 @@ export function seriesStats(rounds) {
   });
   return {total:score(qualified,'total'),excluding:score(qualified,'excluding'),quality,
     defects:score(audited,'defects'),rework:score(audited,'rework'),omission:score(audited,'omission'),
-    regressions:score(checked,'regressions'),
+    regressions:score(checked,'regressions'),release:releaseStats(audited),
     measured:score(timed.filter(r=>r.left.manual),'ms'),span:score(timed.filter(r=>!r.left.manual),'ms'),
     noTime:qualified.length-timed.length};
 }
@@ -219,7 +277,7 @@ const experimentText = {
   en:{
     title:'Paired trials',saveRound:'Record round',seriesReport:'Export trials',removeRound:'Remove',
     how:'Confirm both results, then record the round. Only use the same task and settings throughout.',
-    scope:'Wins ÷ eligible pairs. Lower wins. Ties count in the denominator. Times use matching clocks only.',
+    scope:'Wins ÷ eligible pairs, including ties. Lower values win on usage, time, defects, rework and omissions per pair. Times use matching clocks only.',
     fields:['Total tokens','Excluding reads','Measured time','Log span'],round:'Round',ties:'Ties',
     median:'Median',rate:'Win rate',na:'No matching time',skipped:'Pairs without comparable time',
     different:'Use the same provider across rounds or start a new series.',count:'Recorded pairs',
@@ -228,7 +286,7 @@ const experimentText = {
   zh:{
     title:'多轮实验汇总',saveRound:'记录本轮',seriesReport:'导出多轮报告',removeRound:'移除',
     how:'确认双方验收结果后记录本轮。后续各轮请保持任务和设置一致。',count:'已记录轮数',
-    scope:'胜率按胜场除以有效轮数计算。数值较小者胜，平局也计入分母。耗时只在相同计时方式下比较。',
+    scope:'胜率按胜场除以有效轮数计算，平局计入分母。用量、耗时、缺陷、返工和遗漏率逐轮比较，较小者胜。耗时只在相同计时方式下比较。',
     fields:['Token 总量','排除缓存读取','实测耗时','记录跨度'],round:'轮次',ties:'平局',
     median:'中位数',rate:'胜率',na:'无可比耗时',skipped:'耗时不可比的轮数',
     different:'请使用与前几轮相同的工具，或清空后重新开始。',detail:'总量 / 排除缓存读取 / 耗时',
@@ -258,6 +316,7 @@ export function seriesView(rounds,lang,generic=false) {
       if (!r.audited) return usage;
       const fields = [side.defects,side.rework,omissionText(side),side.pass?copy.passedLabel:copy.failedLabel];
       if (stats.regressions.n) fields.push(side.regressions ?? '—');
+      if (stats.release.n) fields.push(...releaseCells(side,copy));
       return usage+' ｜ '+fields.join(' · ');
     };
     return [String(index+1),cell(r.left),cell(r.right),r.qualityOnly?copy.qualityOnly:r.time ? t.fields[r.left.manual?2:3] : t.na];
@@ -273,15 +332,29 @@ export function seriesView(rounds,lang,generic=false) {
     notes.push(copy.regressionCount+' '+stats.regressions.n+'/'+rounds.length+' · '+
       stats.quality.map((q,i)=>names[i]+' '+copy.regressionTotal+' '+pairNumber(q.regressions)).join(' · '));
   }
-  const detail = t.detail+(count ? ' ｜ '+copy.qualityDetail : '')+(stats.regressions.n ? ' · '+copy.regressionDetail : '');
-  return {names,summary,details,note:notes.join('\n'),detail};
+  const release = stats.release, releaseRows = [];
+  if (release.n) {
+    notes.push(copy.releaseRule);
+    const rate = v=>v+'/'+release.n+' ('+Math.round(v*1000/release.n)/10+'%)';
+    notes.push(copy.releaseCount+' '+release.n+'/'+rounds.length+' · '+copy.directWins+' · '+
+      names.map((name,i)=>name+' '+rate(release.wins[i])).join(' · ')+' · '+t.ties+' '+release.ties);
+    for (const [key,j] of [['artifact',0],['deps',1],['direct',2],['ready',4]]) {
+      releaseRows.push([copy.releaseLabels[j],...release[key].map(rate)]);
+    }
+  }
+  const detail = t.detail+(count ? ' ｜ '+copy.qualityDetail : '')+(stats.regressions.n ? ' · '+copy.regressionDetail : '')+
+    (release.n ? ' · '+copy.releaseLabels.join(' · ') : '');
+  return {names,summary,details,note:notes.join('\n'),detail,releaseRows};
 }
 
 export function seriesMarkdown(rounds,lang,generic=false) {
   const t = experimentText[lang];
-  const {names,summary,details,note,detail} = seriesView(rounds,lang,generic);
+  const {names,summary,details,note,detail,releaseRows} = seriesView(rounds,lang,generic);
+  const releaseLines = releaseRows.length ? names.map((name,i)=>
+    [name,...releaseRows.map(row=>row[0]+' '+row[i+1])].join(' · ')) : [];
   const table = cells=>'| '+cells.join(' | ')+' |';
   return ['# BurnReel · '+t.title,'',t.count+' · '+rounds.length,'',t.scope,'',note.replaceAll('\n','\n\n'),'',
+    ...releaseLines.flatMap(line=>[line,'']),
     table(['',...names.map(name=>name+' · '+t.median+' / '+t.rate),t.ties]),'| --- | --- | --- | --- |',
     ...summary.map(s=>table([s.name,...s.cells.map(c=>c.median+' / '+c.rate),s.ties])),
     '',detail,'',table([t.round,...names,lang==='zh'?'计时方式':'Clock']),'| --- | --- | --- | --- |',
