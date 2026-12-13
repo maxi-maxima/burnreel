@@ -26,10 +26,43 @@
   </nav>
 </div></header>
 <main class="wrap">
+  <div class="modes">
+    <button id="sessionMode" aria-pressed="true" data-t="sessionMode"></button>
+    <button id="compareMode" aria-pressed="false" data-t="compareMode"></button>
+    <button id="liveMode" aria-pressed="false" data-t="liveMode"></button>
+  </div>
+  <section id="comparePanel" hidden>
+    <div class="intro row">
+      <div><h1 data-t="compareTitle"></h1><p class="sub" data-t="compareIntro"></p></div>
+      <div class="actions">
+        <button id="compareDemo" data-t="tryPair"></button>
+        <button id="compareReport" data-t="save" class="primary" disabled></button>
+      </div>
+    </div>
+    <div class="row pairOptions">
+      <label><input type="checkbox" id="generic"> <span data-t="neutral"></span></label>
+      <button id="compareClear" class="link" data-t="clearAll"></button>
+    </div>
+    <div id="runCards"></div>
+    <p id="compareError" class="notice" role="alert" hidden></p>
+    <p id="compareLoading" class="notice" role="status" data-t="loading" hidden></p>
+    <label class="attest"><input id="matched" type="checkbox"><span data-t="matched"></span></label>
+    <div id="comparison" hidden>
+      <div class="panel">
+        <span id="pairSource"></span>
+        <div id="verdict" aria-live="polite"></div>
+        <table id="pairTable"></table>
+      </div>
+      <p class="notice" id="pairTip" hidden></p>
+      <p class="sub" id="pairScope"></p>
+    </div>
+    <p class="sub" data-t="coverage"></p>
+  </section>
+  <section id="singlePanel">
   <div class="intro row">
     <div>
-      <h1 data-t="heading"></h1>
-      <div class="sub"><span data-t="intro"></span> <button class="link" id="help" data-t="find"></button></div>
+      <h1 id="singleTitle" data-t="heading"></h1>
+      <div class="sub"><span id="singleIntro" data-t="intro"></span> <button class="link" id="help" data-t="find"></button></div>
     </div>
     <div class="actions">
       <input type="file" id="file" accept=".jsonl" hidden>
@@ -37,6 +70,18 @@
       <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-t="save"></span></button>
     </div>
   </div>
+  <section id="livePanel" class="watchBox" hidden>
+    <div class="watchControls">
+      <button class="primary" id="watchStart" data-t="watchStart"></button>
+      <button id="watchStop" data-t="watchStop"></button>
+      <input type="file" id="watchFile" accept=".jsonl" hidden>
+      <button id="manual" data-t="manual"></button>
+      <label><span data-t="budget"></span><input id="budget" type="number" min="1" max="9007199254740991" inputmode="numeric"></label>
+    </div>
+    <p id="watchState" role="status"></p>
+    <p id="watchHelp" class="sub"></p>
+    <div id="alarms" class="notice" role="alert" hidden></div>
+  </section>
   <p id="error" role="alert" hidden></p>
   <p id="loading" role="status" data-t="loading" hidden></p>
   <div id="results">
@@ -81,7 +126,12 @@
         <p id="tip"></p>
       </section>
     </div>
+    <section id="nextSteps">
+      <h2 data-t="nextSteps"></h2>
+      <div id="advice"></div>
+    </section>
   </div>
+  </section>
   <footer data-t="caution"></footer>
 </main>
 <dialog id="paths">

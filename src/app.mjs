@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const ui = {
   en: {
+    nextSteps:'Next steps',
     private:'Local only', heading:'Session breakdown',
     intro:'Drop a Codex or Claude Code JSONL file here.', find:'Where are my logs?',
     open:'Open JSONL', save:'Export report', loading:'Reading locally…', reset:'Clear file',
@@ -22,6 +23,7 @@ const ui = {
     READ:'Could not read this file. Try a modern browser with local workers enabled.'
   },
   zh: {
+    nextSteps:'优化建议',
     private:'仅本地处理', heading:'会话用量分析',
     intro:'拖入 Codex 或 Claude Code 的 JSONL 文件。', find:'日志在哪？',
     open:'打开 JSONL', save:'导出报告', loading:'正在本地读取…', reset:'清除文件',
@@ -76,6 +78,7 @@ function render() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   $('lang').textContent = lang === 'zh' ? 'English' : '中文';
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+  renderModes();
   for (const id of ['prevPage','nextPage','back','forward']) $(id).setAttribute('aria-label', t(id));
   $('error').textContent = errorCode ? t(errorCode) + ' ' + t('example') + ' ↓' : '';
   $('error').hidden = !errorCode;
@@ -89,6 +92,16 @@ function render() {
   $('warnings').hidden = !warnings;
   for (const key of ['total', ...keys]) $(key).textContent = fmt(summary.totals[key]);
   renderFindings();
+  const advice = recommendations(data,lang,summary);
+  $('nextSteps').hidden = !advice.length;
+  $('advice').replaceChildren(...advice.map(item=>{
+    const button = node('button',item.text);
+    button.onclick = () => {
+      select(item.index,undefined,true);
+      $('inspect').scrollIntoView({block:'nearest'});
+    };
+    return button;
+  }));
   renderPlot();
   inspect();
 }
@@ -195,37 +208,50 @@ function select(index, issue, focusBar) {
 
 function cancel() {
   if (task) {
+    task.reject('CANCELLED');
     task.worker.terminate();
     URL.revokeObjectURL(task.url);
     task = null;
   }
 }
 
-function openFiles(files) {
+function readLocal(file,compare = false,live = false,prefix = null) {
+  return new Promise((resolve,reject) => {
+    if (!file?.name.toLowerCase().endsWith('.jsonl')) return reject('ONE');
+    if (file.size > 64 * 1024 ** 2) return reject('SIZE_LIMIT');
+    const url = URL.createObjectURL(new Blob([workerText], {type:'text/javascript'}));
+    try {
+      const worker = new Worker(url);
+      task = {worker, url, reject};
+      const finish = result => {
+        if (task?.worker !== worker) return;
+        if (result.error) reject(result.error);
+        else resolve(result);
+        cancel();
+      };
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = () => finish({error:'READ'});
+      worker.postMessage({file,compare,live,prefix});
+    } catch {
+      reject('READ');
+      URL.revokeObjectURL(url);
+      cancel();
+    }
+  });
+}
+
+async function openFiles(files) {
   cancel();
-  const file = files[0];
-  if (files.length !== 1 || !file?.name.toLowerCase().endsWith('.jsonl')) return show(example(),'ONE');
-  if (file.size > 64 * 1024 ** 2) return show(example(),'SIZE_LIMIT');
+  if (files.length !== 1) return show(example(),'ONE');
   data = summary = activeIssue = null;
   errorCode = '';
   $('results').hidden = $('error').hidden = true;
   $('loading').hidden = false;
-  const url = URL.createObjectURL(new Blob([workerText], {type:'text/javascript'}));
   try {
-    const worker = new Worker(url);
-    task = {worker, url};
-    const finish = ({session, error}) => {
-      if (task?.worker !== worker) return;
-      cancel();
-      show(session ?? example(), error);
-    };
-    worker.onmessage = event => finish(event.data);
-    worker.onerror = () => finish({error:'READ'});
-    worker.postMessage(file);
-  } catch {
-    URL.revokeObjectURL(url);
-    cancel();
-    show(example(),'READ');
+    const result = await readLocal(files[0]);
+    show(result.session);
+  } catch (code) {
+    if (code !== 'CANCELLED') show(example(),code);
   }
 }
 
@@ -250,24 +276,31 @@ $('file').onchange = event => {
   if (event.target.files.length) openFiles(event.target.files);
   event.target.value = '';
 };
-$('reset').onclick = () => { cancel(); show(example()); };
-$('export').onclick = () => {
-  if (!data) return;
+$('reset').onclick = () => {
+  if (mode === 'live') return stopWatch();
+  cancel();
+  show(example());
+};
+function downloadReport(filename,content) {
   const link = node('a');
-  link.download = 'burnreel' + (data.demo ? '-example' : '') + '.md';
-  link.href = URL.createObjectURL(new Blob([markdown(data,lang)],{type:'text/markdown;charset=utf-8'}));
+  link.download = filename;
+  link.href = URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'}));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$('export').onclick = () => {
+  if (data && (mode === 'session' || (mode === 'live' && !data.demo))) {
+    downloadReport('burnreel' + (data.demo ? '-example' : '') + '.md',markdown(data,lang));
+  }
 };
 document.ondragover = event => {
   event.preventDefault();
-  if (event.dataTransfer.types.includes('Files')) $('drop').hidden = false;
+  if (mode === 'session' && event.dataTransfer.types.includes('Files')) $('drop').hidden = false;
 };
 document.ondragleave = event => { if (!event.relatedTarget) $('drop').hidden = true; };
 document.ondrop = event => {
   event.preventDefault();
   $('drop').hidden = true;
-  if (event.dataTransfer.files.length) openFiles(event.dataTransfer.files);
+  if (mode === 'session' && event.dataTransfer.files.length) openFiles(event.dataTransfer.files);
 };
 for (const query of [mobile, medium]) query.onchange = renderPlot;
-show(example());

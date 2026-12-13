@@ -1,0 +1,224 @@
+"""Offline comparison, live and advice checks. Use only generated JSONL."""
+import argparse
+import json
+from pathlib import Path
+from time import perf_counter
+from playwright.sync_api import sync_playwright, expect
+
+parser = argparse.ArgumentParser()
+parser.add_argument('case', nargs='?', choices=['compare', 'watch', 'advice'])
+parser.add_argument('--url', default=(Path(__file__).resolve().parents[1] / 'dist/index.html').as_uri())
+args = parser.parse_args()
+
+
+def record(i, n=150, label='PRIVATE', wait=False):
+    row = dict(type='token_usage_record', payload=dict(response_id=label+str(i),
+               usage=dict(input_tokens=n-10, cached_input_tokens=10, output_tokens=10)))
+    tool = dict(type='response_item', payload=dict(type='function_call', name='wait_agent'))
+    return (json.dumps(tool)+'\n' if wait else '') + json.dumps(row)
+
+
+def put(key, *strings):
+    page.locator('#'+key).set_input_files([
+        dict(name=f'PRIVATE{i}.jsonl', mimeType='application/json', buffer=text.encode())
+        for i, text in enumerate(strings)])
+
+
+def download(key):
+    with page.expect_download() as dl:
+        page.locator('#'+key).click()
+    text = dl.value.path().read_text(encoding='utf-8')
+    assert 'PRIVATE' not in text
+    return text
+
+
+def choose_manual():
+    with page.expect_file_chooser() as event:
+        page.locator('#manual').click()
+    return event.value
+
+
+def manual(text, chooser=None):
+    (chooser or choose_manual()).set_files(dict(name='PRIVATE.jsonl', mimeType='application/json',
+                                               buffer=text.encode()))
+
+
+def check_fit():
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    assert page.evaluate("""[...document.querySelectorAll('button')].filter(b=>b.offsetWidth)
+        .every(b => b.scrollWidth <= b.clientWidth + 1)""")
+
+
+def compare(count):
+    assert page.locator('#compareMode').count() == 1, 'comparison unavailable'
+    page.locator('#compareMode').click()
+    page.locator('#compareClear').click()
+    a = '\n'.join(record(i).ljust(1050) for i in range(count))
+    b = '\n'.join(record(i, 120, 'PRIVATE-B').ljust(1050) for i in range(count))
+    start = perf_counter()
+    put('aPrimary', a)
+    expect(page.locator('#aTotal')).to_have_text(f'{count*150:,}', timeout=60000)
+    put('bPrimary', b)
+    expect(page.locator('#bTotal')).to_have_text(f'{count*120:,}', timeout=60000)
+    elapsed = perf_counter()-start
+    assert elapsed < 60
+    verdict = page.locator('#verdict')
+    expect(verdict).not_to_contain_text('20%')
+    page.locator('#aSeconds').fill('8')
+    page.locator('#bSeconds').fill('10')
+    for key in ['matched','aPass']:
+        page.locator('#'+key).check()
+    expect(verdict).not_to_contain_text('20%')
+    page.locator('#bPass').check()
+    expect(verdict).to_contain_text('Superpowers')
+    expect(verdict).to_contain_text('Aegis')
+    expect(verdict).to_contain_text('20%')
+    assert '20%' in download('compareReport')
+    page.locator('#lang').click()
+    assert '20%' in download('compareReport')
+    assert 'PRIVATE' not in page.content()
+    for w in (320,390,768,1280):
+        page.set_viewport_size({'width':w, 'height':850})
+        check_fit()
+    page.locator('#lang').click()
+    page.locator('#bSeconds').fill('7')
+    expect(page.locator('#matched')).not_to_be_checked()
+    expect(page.locator('#bPass')).not_to_be_checked()
+    expect(verdict).not_to_contain_text('20%')
+    put('bChildren', a)
+    expect(page.locator('#compareError')).to_be_visible()
+    expect(page.locator('#matched')).not_to_be_checked()
+    expect(verdict).not_to_contain_text('20%')
+    put('bChildren', record(1,30,'PRIVATE-C'))
+    expect(page.locator('#bTotal')).to_have_text(f'{count*120+30:,}')
+    expect(page.locator('#bPass')).not_to_be_checked()
+    put('bPrimary', 'bad PRIVATE')
+    expect(page.locator('#compareError')).to_be_visible()
+    expect(page.locator('#compareReport')).to_be_disabled()
+    page.locator('#compareDemo').click()
+    expect(page.locator('#comparison')).to_contain_text('Synthetic')
+    assert 'Aegis' not in page.locator('#comparison').inner_text()
+    assert 'Superpowers' not in download('compareReport')
+    put('aPrimary', a)
+    page.locator('#compareClear').click()
+    expect(page.locator('#aLabel')).to_have_text('Aegis')
+    expect(page.locator('#compareReport')).to_be_disabled()
+    expect(page.locator('#comparison')).to_be_hidden()
+    print(f'PASS comparison {count} calls per side in {elapsed:.3f}s')
+
+
+def watch():
+    if args.url.startswith('file:'):
+        # Chromium disables private filesystem fixtures on file URLs. Serve the
+        # same bytes to an intercepted secure origin with the network still off.
+        page.route('https://offline.test/', lambda route: route.fulfill(
+            path=Path(__file__).resolve().parents[1] / 'dist/index.html'))
+        page.goto('https://offline.test/')
+    assert page.locator('#liveMode').count() == 1, 'watch unavailable'
+    page.locator('#liveMode').click()
+    assert page.evaluate("typeof window.showOpenFilePicker === 'function'")
+    assert page.locator('#watchStart').count() == 1, 'watch controls missing'
+    # A real private filesystem handle, backed by a synthetic, temporary browser origin.
+    page.evaluate("""async text => {
+        const root = await navigator.storage.getDirectory();
+        const handle = await root.getFileHandle('PRIVATE.jsonl',{create:true});
+        window.showOpenFilePicker = async () => [handle];
+        window.setSample = async txt => {
+            const out = await handle.createWritable();
+            await out.write(txt);
+            await out.close();
+        };
+        await window.setSample(text);
+    }""", record(0)+'\n')
+    page.locator('#budget').fill('400')
+    page.locator('#watchStart').click()
+    expect(page.locator('#total')).to_have_text('150')
+    expect(page.locator('#alarms')).to_be_hidden()
+    growth = '\n'.join([record(0)]+[record(i,wait=True) for i in range(1,4)])
+    page.evaluate('s=>window.setSample(s)',growth+'\n{"type":')
+    expect(page.locator('#total')).to_have_text('600',timeout=11000)
+    expect(page.locator('#alarms')).to_contain_text('Repeated waits')
+    expect(page.locator('#alarms')).to_contain_text('400')
+    assert 'PRIVATE' not in page.content()
+    page.evaluate('s=>window.setSample(s)',growth+'\n'+record(4,5000))
+    expect(page.locator('#total')).to_have_text('5,600',timeout=11000)
+    expect(page.locator('#alarms')).to_contain_text('5,000')
+    page.locator('#watchStop').click()
+    expect(page.locator('#watchState')).to_contain_text('Stopped')
+    page.evaluate("() => { window.showOpenFilePicker=()=>new Promise(r=>window.finishPick=r) }")
+    page.locator('#watchStart').click()
+    page.locator('#watchStop').click()
+    page.evaluate("window.finishPick([{getFile:async()=>{window.staleRead=true}}])")
+    assert page.evaluate('!window.staleRead')
+    page.evaluate("""() => {
+        window.showOpenFilePicker=async()=>[{getFile:async()=>{throw new Error('PRIVATE')}}]
+    }""")
+    page.locator('#watchStart').click()
+    expect(page.locator('#watchState')).to_contain_text('permission lost')
+    assert 'PRIVATE' not in page.content()
+    page.evaluate("window.showOpenFilePicker=undefined")
+    page.locator('#sessionMode').click()
+    page.locator('#liveMode').click()
+    expect(page.locator('#watchStart')).to_be_disabled()
+    manual(record(0))
+    expect(page.locator('#total')).to_have_text('150')
+    manual(growth)
+    expect(page.locator('#alarms')).to_contain_text('Repeated waits')
+    manual(record(0))
+    expect(page.locator('#watchState')).to_contain_text('shrank')
+    expect(page.locator('#results')).to_be_hidden()
+    manual('')
+    expect(page.locator('#watchState')).to_contain_text('No usage')
+    manual(growth)
+    expect(page.locator('#total')).to_have_text('600')
+    expect(page.locator('#alarms')).to_contain_text('400')
+    expect(page.locator('#alarms')).to_contain_text('Repeated waits')
+    other = '\n'.join(record(i,200) for i in range(12))
+    manual(other)
+    expect(page.locator('#results')).to_be_hidden()
+    expect(page.locator('#alarms')).to_be_hidden()
+    manual(record(0))
+    expect(page.locator('#total')).to_have_text('150')
+    page.set_viewport_size({'width':320,'height':750})
+    check_fit()
+    pending = choose_manual()
+    page.locator('#watchStop').click()
+    manual(other,pending)
+    expect(page.locator('#manual')).to_be_enabled()
+    expect(page.locator('#watchState')).to_contain_text('Stopped')
+    expect(page.locator('#results')).to_be_hidden()
+    print('PASS watch, append, partial record, cancellation, manual refresh')
+
+
+def advice():
+    page.locator('#sessionMode').click()
+    put('file','\n'.join(record(i,wait=True) for i in range(3)))
+    expect(page.locator('#total')).to_have_text('450')
+    assert page.locator('#advice').count()==1, 'measured advice unavailable'
+    expect(page.locator('#advice')).to_contain_text('450')
+    assert 'Next steps' in download('export')
+    page.locator('#lang').click()
+    expect(page.locator('#advice')).to_contain_text('450')
+    assert '优化建议' in download('export')
+    check_fit()
+    print('PASS bilingual advice')
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page(locale='en-US', viewport={'width':1280,'height':850})
+    errors, requests = [], []
+    page.on('pageerror', lambda error: errors.append(type(error).__name__))
+    page.on('request', lambda req: requests.append(req.resource_type)
+            if req.url.startswith('http') and req.resource_type != 'document' else None)
+    page.goto(args.url)
+    page.context.set_offline(True)
+    if args.case in (None, 'compare'):
+        compare(1)
+        compare(10000)
+    if args.case in (None, 'watch'):
+        watch()
+    if args.case in (None, 'advice'):
+        advice()
+    assert not errors and not requests, (errors, requests)
+    browser.close()

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2OXCSjUCqs6Ex5LjlXOJyIZpEVOxlOllixxOUswJcAI='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ofLruayTzbQKwU6HxebOXR7Nj8JeCXn89xIywxL+fJ4='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152320'/%3E%3Cpath d='M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z' fill='%23c7f76f'/%3E%3C/svg%3E">
 <title>BurnReel | Token inspector for Codex and Claude Code</title>
@@ -34,6 +34,60 @@ h1,h2,p,dl,dd {margin:0}
 h1 {font-size:clamp(28px,3vw,38px); letter-spacing:-.045em; line-height:1.15; font-weight:680}
 h2 {font-size:19px; letter-spacing:-.025em; font-weight:650}
 .wrap {max-width:1224px; width:92%; margin:auto}
+.modes {display:flex; gap:24px; margin-top:18px; border-bottom:1px solid var(--edge)}
+.modes button {font-size:14px; color:var(--dim); min-height:42px; border-radius:0; border-bottom:3px solid transparent}
+.modes button[aria-pressed=true] {color:var(--key); border-bottom-color:var(--key)}
+.modes+section .intro,#singlePanel .intro {margin-top:25px}
+.pairOptions {margin-bottom:12px}
+#runCards {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+.runCard,.watchBox {border-radius:14px; border:1px solid var(--edge); padding:20px; background:var(--white)}
+.runHead {flex-wrap:wrap}
+.runHead strong {font:600 22px var(--mono); color:var(--key); overflow-wrap:anywhere}
+.runSource {min-height:24px; font-size:14px}
+.runActions,.runChecks,.watchControls {display:flex; align-items:center; flex-wrap:wrap; gap:10px}
+.runActions {margin:16px 0}
+.watchBox {margin-bottom:18px}
+.watchControls label {margin-left:auto; flex-wrap:wrap}
+#watchState {margin-top:14px; font-weight:600; color:var(--key)}
+#watchHelp {font-size:14px}
+#alarms button {display:block; padding:8px 0; text-align:left; font-size:14px; text-decoration:underline}
+#alarms {overflow-wrap:anywhere}
+#nextSteps {margin:26px 0 0; border-top:1px solid var(--edge); padding:18px 0 0}
+#advice {display:grid; gap:8px; margin-top:12px}
+#advice button {display:flex; text-align:left; justify-content:space-between; min-height:44px; padding:12px 14px;
+  font-size:14px; font-weight:480; background:var(--white); border:1px solid var(--edge); overflow-wrap:anywhere}
+#advice button:hover {background:var(--hover)}
+#advice button:after {content:"›"; font-size:18px; color:var(--key)}
+.runActions button:not(.link),.watchControls button {border:1px solid var(--edge); min-height:40px; font-size:14px; padding:8px 12px}
+.runActions button:first-of-type {color:var(--key); background:var(--tint); border-color:transparent}
+.runChecks {border-top:1px solid var(--edge); padding-top:14px; justify-content:space-between}
+label {display:flex; align-items:center; gap:6px; font-size:14px; cursor:pointer}
+input {color:inherit; font:inherit; accent-color:var(--focus)}
+input[type=checkbox] {width:17px; height:17px; flex:none; margin:0}
+input[type=number] {width:108px; padding:7px; background:var(--paper); border:1px solid var(--edge); border-radius:7px}
+.attest {margin:20px 0; align-items:baseline}
+.notice {background:var(--tint); color:var(--ink); border-radius:8px; padding:10px; margin-top:12px}
+#pairSource {color:var(--lime); font-size:14px}
+#verdict {font-size:clamp(16px,1.7vw,22px); font-weight:550; margin:8px 0 18px}
+#pairTable {border-collapse:collapse; width:100%; table-layout:fixed; font-size:15px; font-variant-numeric:tabular-nums}
+#pairTable th,#pairTable td {padding:9px 2px; text-align:right; border-bottom:1px solid var(--rule); overflow-wrap:anywhere}
+#pairTable th {font-weight:520; color:var(--quiet)}
+#pairTable th:first-child {text-align:left}
+#pairTable tr:nth-child(2) td {color:var(--lime); font-size:1.2em}
+@media(max-width:900px) {
+  #runCards {grid-template-columns:minmax(0,1fr); gap:10px}
+  .runCard,.watchBox {padding:14px}
+  .runActions {margin:10px 0; gap:6px}
+  .runChecks {padding-top:10px}
+}
+@media(max-width:680px) {
+  .modes {margin-top:8px; gap:12px; justify-content:space-around}
+  .modes button {font-size:13px}
+  .runActions button:not(.link) {padding:7px; font-size:13px}
+  #pairTable {font-size:12px}
+  #pairTable th:first-child {width:31%}
+  #pairTable tr:nth-child(2) td {font-size:1.05em}
+}
 .row,nav,.actions,.brand,.privacy,.meta>div,dt,#pages,.arrows {display:flex; align-items:center}
 .row {justify-content:space-between; gap:16px}
 header {border-bottom:1px solid var(--edge); background:var(--white)}
@@ -198,10 +252,43 @@ code {background:var(--paper); display:block; padding:10px; font:14px var(--mono
   </nav>
 </div></header>
 <main class="wrap">
+  <div class="modes">
+    <button id="sessionMode" aria-pressed="true" data-t="sessionMode"></button>
+    <button id="compareMode" aria-pressed="false" data-t="compareMode"></button>
+    <button id="liveMode" aria-pressed="false" data-t="liveMode"></button>
+  </div>
+  <section id="comparePanel" hidden>
+    <div class="intro row">
+      <div><h1 data-t="compareTitle"></h1><p class="sub" data-t="compareIntro"></p></div>
+      <div class="actions">
+        <button id="compareDemo" data-t="tryPair"></button>
+        <button id="compareReport" data-t="save" class="primary" disabled></button>
+      </div>
+    </div>
+    <div class="row pairOptions">
+      <label><input type="checkbox" id="generic"> <span data-t="neutral"></span></label>
+      <button id="compareClear" class="link" data-t="clearAll"></button>
+    </div>
+    <div id="runCards"></div>
+    <p id="compareError" class="notice" role="alert" hidden></p>
+    <p id="compareLoading" class="notice" role="status" data-t="loading" hidden></p>
+    <label class="attest"><input id="matched" type="checkbox"><span data-t="matched"></span></label>
+    <div id="comparison" hidden>
+      <div class="panel">
+        <span id="pairSource"></span>
+        <div id="verdict" aria-live="polite"></div>
+        <table id="pairTable"></table>
+      </div>
+      <p class="notice" id="pairTip" hidden></p>
+      <p class="sub" id="pairScope"></p>
+    </div>
+    <p class="sub" data-t="coverage"></p>
+  </section>
+  <section id="singlePanel">
   <div class="intro row">
     <div>
-      <h1 data-t="heading"></h1>
-      <div class="sub"><span data-t="intro"></span> <button class="link" id="help" data-t="find"></button></div>
+      <h1 id="singleTitle" data-t="heading"></h1>
+      <div class="sub"><span id="singleIntro" data-t="intro"></span> <button class="link" id="help" data-t="find"></button></div>
     </div>
     <div class="actions">
       <input type="file" id="file" accept=".jsonl" hidden>
@@ -209,6 +296,18 @@ code {background:var(--paper); display:block; padding:10px; font:14px var(--mono
       <button id="export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-t="save"></span></button>
     </div>
   </div>
+  <section id="livePanel" class="watchBox" hidden>
+    <div class="watchControls">
+      <button class="primary" id="watchStart" data-t="watchStart"></button>
+      <button id="watchStop" data-t="watchStop"></button>
+      <input type="file" id="watchFile" accept=".jsonl" hidden>
+      <button id="manual" data-t="manual"></button>
+      <label><span data-t="budget"></span><input id="budget" type="number" min="1" max="9007199254740991" inputmode="numeric"></label>
+    </div>
+    <p id="watchState" role="status"></p>
+    <p id="watchHelp" class="sub"></p>
+    <div id="alarms" class="notice" role="alert" hidden></div>
+  </section>
   <p id="error" role="alert" hidden></p>
   <p id="loading" role="status" data-t="loading" hidden></p>
   <div id="results">
@@ -253,7 +352,12 @@ code {background:var(--paper); display:block; padding:10px; font:14px var(--mono
         <p id="tip"></p>
       </section>
     </div>
+    <section id="nextSteps">
+      <h2 data-t="nextSteps"></h2>
+      <div id="advice"></div>
+    </section>
   </div>
+  </section>
   <footer data-t="caution"></footer>
 </main>
 <dialog id="paths">
@@ -269,10 +373,35 @@ code {background:var(--paper); display:block; padding:10px; font:14px var(--mono
 <div id="drop" data-t="drop" hidden></div>
 <noscript>Enable JavaScript to inspect a session locally.</noscript>
 <script>'use strict';
-const workerText = "// This entire module also runs in an isolated browser worker. No raw fields leave it.\nconst MiB = 1024 * 1024;\nconst MAX_CALLS = 50_000;\nconst encoder = new TextEncoder();\nconst isCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 10_000_000_000;\n\nfunction normalize(raw, claude = false) {\n  if (!raw) return null;\n  const {input_tokens: input, output_tokens: output} = raw;\n  const cached = (claude ? raw.cache_read_input_tokens : raw.cached_input_tokens) ?? 0;\n  const writes = claude ? raw.cache_creation_input_tokens ?? 0 : 0;\n  if (![input, output, cached, writes].every(isCount) || (!claude && cached > input)) return null;\n  const fresh = claude ? input + writes : input - cached;\n  return {fresh, cached, output};\n}\n\nfunction actionFor(name, args) {\n  if (name === 'write_stdin') {\n    if (typeof args === 'string') {\n      try { args = JSON.parse(args); } catch { return 'shell'; }\n    }\n    return args?.chars === '' ? 'wait' : 'shell';\n  }\n  switch (name) {\n    case 'wait': case 'wait_agent': case 'Wait': return 'wait';\n    case 'Bash': case 'exec_command': case 'shell': case 'shell_command': return 'shell';\n    case 'Read': case 'Grep': case 'Glob': case 'read_file': return 'read';\n    case 'Edit': case 'Write': case 'MultiEdit': case 'apply_patch': return 'edit';\n    default: return 'tool';\n  }\n}\n\nfunction combine(a, b) {\n  if (!a || a === 'model') return b;\n  return b === 'model' || a === b ? a : 'mixed';\n}\n\nfunction stream() {\n  return {calls: [], pending: 'model', seen: new Map(), duplicates: 0, invalid: 0, resets: 0, conflicts: 0};\n}\n\nfunction add(group, counts, line, key) {\n  const action = group.pending;\n  group.pending = 'model';\n  if (!counts) {\n    group.invalid++;\n    return;\n  }\n  if (counts.fresh + counts.cached + counts.output === 0) return;\n  if (key && group.seen.has(key)) {\n    group.duplicates++;\n    return;\n  }\n  if (group.calls.length >= MAX_CALLS) throw new Error('CALL_LIMIT');\n  const call = {line, ...counts, action};\n  group.calls.push(call);\n  if (key) group.seen.set(key, call);\n}\n\nconst hasUsage = value => value && (value.fresh || value.cached || value.output);\nconst inputOf = value => value.fresh + value.cached;\nconst exceeds = (a,b) => a.fresh > b.fresh || a.cached > b.cached || a.output > b.output;\nconst plus = (a,b) => ({fresh:a.fresh+b.fresh, cached:a.cached+b.cached, output:a.output+b.output});\n\nfunction snapshot(group, info, line) {\n  if (!info) return; // Rate-limit-only update.\n  const current = normalize(info.total_token_usage);\n  const previous = group.previous;\n  const rawLast = normalize(info.last_token_usage);\n  const last = hasUsage(rawLast) ? rawLast : null;\n  if ((!current && !rawLast) || (info.total_token_usage != null && !current)\n      || (info.last_token_usage != null && !rawLast)) group.invalid++;\n  if (!current) {\n    if (!last) { group.pending = 'model'; return; }\n    if (previous) group.previous = plus(previous, last);\n    else group.unanchored = group.unanchored ? plus(group.unanchored, last) : last;\n    add(group, last, line);\n    return;\n  }\n  // Cache reads are part of input. A changed split alone cannot advance the baseline.\n  if (previous && inputOf(current) === inputOf(previous) && current.output === previous.output) {\n    group.duplicates++;\n    if (current.cached !== previous.cached) group.conflicts++;\n    return;\n  }\n  group.previous = current;\n  if (!previous && group.unanchored) {\n    // Initial last-only rows bound what could be new in the first cumulative row.\n    if (!last) group.resets++;\n    else if (exceeds(plus(group.unanchored, last), current)) group.conflicts++;\n    else add(group, last, line);\n    group.unanchored = undefined;\n    group.pending = 'model';\n    return;\n  }\n  let delta = current;\n  if (previous) {\n    const input = inputOf(current) - inputOf(previous);\n    const output = current.output - previous.output;\n    if (input < 0 || output < 0) {\n      group.resets++;\n      group.pending = 'model';\n      if (last && !exceeds(last,current)) add(group, last, line);\n      else if (last) group.conflicts++;\n      return;\n    }\n    const cached = current.cached - previous.cached;\n    if (cached < 0 || cached > input) {\n      // The totals grew, but the split is inconsistent. Only trust a last call that fits.\n      group.conflicts++;\n      const fits = last && inputOf(last) <= input && last.output <= output;\n      const counts = fits ? last : {fresh:input, cached:0, output};\n      if (!fits || info.last_token_usage.cached_input_tokens == null) counts.cacheUnknown = true;\n      add(group, counts, line);\n      return;\n    }\n    delta = {fresh:input - cached, cached, output};\n  }\n  if (last && exceeds(last,delta)) {\n    group.conflicts++;\n    add(group, delta, line);\n  } else {\n    add(group, last ?? delta, line);\n  }\n}\n\nfunction readClaude(group, row, line) {\n  const {message} = row;\n  if (!message) return;\n  let action = 'model';\n  if (Array.isArray(message.content)) {\n    for (const block of message.content) {\n      if (block?.type === 'tool_use') action = combine(action, actionFor(block.name, block.input));\n    }\n  }\n  const counts = normalize(message.usage, true);\n  const id = typeof message.id === 'string' && message.id;\n  const key = id && JSON.stringify([id, typeof row.requestId === 'string' ? row.requestId : '']);\n  const previous = key && group.seen.get(key);\n  if (message.usage != null && !counts) group.invalid++;\n  if (previous) previous.action = combine(previous.action, action);\n  if (!hasUsage(counts)) {\n    // A tool-only fragment can arrive before or after its usage row.\n    if (key && !previous && action !== 'model') {\n      if (group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');\n      group.seen.set(key, {action});\n    }\n    return;\n  }\n  if (previous?.line) {\n    group.duplicates++;\n    if (counts.output >= previous.output) Object.assign(previous, counts, {line});\n    return;\n  }\n  if (key && !previous && group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');\n  group.pending = previous?.action ?? action;\n  if (previous) group.seen.delete(key);\n  add(group, counts, line, key);\n}\n\nfunction parseLog(text) {\n  if (text.length > 64 * MiB || encoder.encode(text).length > 64 * MiB) throw new Error('SIZE_LIMIT');\n  const records = stream(), snapshots = stream(), claude = stream();\n  let invalid = 0, line = 0, nonempty = 0;\n  // Walking delimiters avoids allocating one array entry per newline in large files.\n  for (let start = 0; start < text.length;) {\n    const next = text.indexOf('\\n', start);\n    const end = next < 0 ? text.length : next;\n    const raw = text.slice(start, end);\n    start = end + 1;\n    line++;\n    if (raw.length > 4 * MiB || (raw.length > MiB && encoder.encode(raw).length > 4 * MiB)) {\n      throw new Error('LINE_LIMIT');\n    }\n    if (!raw.trim()) continue;\n    nonempty++;\n    let row;\n    try { row = JSON.parse(raw.trim()); } catch { invalid++; continue; }\n    const p = row?.payload;\n    if (row?.type === 'assistant') {\n      readClaude(claude, row, line);\n    } else if (row?.type === 'response_item' && typeof p?.type === 'string' && p.type.endsWith('_call')) {\n      const category = p.type === 'function_call' ? actionFor(p.name, p.arguments)\n        : p.type === 'custom_tool_call' && p.name === 'apply_patch' ? 'edit' : 'tool';\n      for (const group of [records, snapshots]) group.pending = combine(group.pending, category);\n    } else if (row?.type === 'token_usage_record') {\n      const id = typeof p?.response_id === 'string' && p.response_id;\n      add(records, normalize(p?.usage), line, id);\n    } else if (row?.type === 'event_msg' && p?.type === 'token_count') {\n      snapshot(snapshots, p.info, line);\n    }\n  }\n  if (!nonempty) throw new Error('EMPTY');\n  if (claude.calls.length && (records.calls.length || snapshots.calls.length)) throw new Error('MIXED');\n  const chosen = records.calls.length ? records : claude.calls.length ? claude : snapshots;\n  if (!chosen.calls.length) throw new Error('UNSUPPORTED');\n  const {calls, duplicates, resets} = chosen;\n  return {\n    provider: chosen === claude ? 'Claude Code' : 'Codex',\n    source: chosen === claude ? 'messages' : chosen === records ? 'records' : 'snapshots',\n    calls,\n    diagnostics: {\n      invalid: invalid + chosen.invalid + (chosen === snapshots ? records.invalid : 0),\n      duplicates, resets, conflicts: chosen.conflicts,\n      alternate: chosen === records ? snapshots.calls.length : 0,\n      alternateInvalid: chosen === records ? snapshots.invalid : 0,\n      alternateResets: chosen === records ? snapshots.resets : 0,\n      alternateConflicts: chosen === records ? snapshots.conflicts : 0\n    }\n  };\n}\n\n// Included after the parser in a one-use worker. Never return exception details.\nself.onmessage = async ({data}) => {\n  try {\n    if (data.size > 64 * MiB) throw new Error('SIZE_LIMIT');\n    const buffer = await data.arrayBuffer();\n    let content;\n    try {\n      content = new TextDecoder('utf-8', {fatal:true}).decode(buffer);\n    } catch {\n      throw new Error('UTF8');\n    }\n    self.postMessage({session:parseLog(content)});\n  } catch (error) {\n    const allowed = ['EMPTY','UNSUPPORTED','MIXED','SIZE_LIMIT','CALL_LIMIT','LINE_LIMIT','UTF8'];\n    self.postMessage({error:allowed.includes(error.message) ? error.message : 'READ'});\n  }\n};\n";
+const workerText = "// This entire module also runs in an isolated browser worker. No raw fields leave it.\nconst MiB = 1024 * 1024;\nconst MAX_CALLS = 50_000;\nconst encoder = new TextEncoder();\nconst isCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 10_000_000_000;\n\nfunction eventTime(stamp) {\n  if (typeof stamp !== 'string' ||\n      !/^\\d{4}-\\d\\d-\\d\\dT(?:[01]\\d|2[0-3]):\\d\\d:\\d\\d(?:\\.\\d+)?(?:Z|[+-]\\d\\d:\\d\\d)$/.test(stamp)) return NaN;\n  const time = Date.parse(stamp);\n  // Date.parse can silently roll an impossible date into the next month.\n  const day = stamp.slice(0,10);\n  if (!Number.isFinite(time) || new Date(day+'T00:00:00Z').toISOString().slice(0,10) !== day) return NaN;\n  return time;\n}\n\nfunction normalize(raw, claude = false) {\n  if (!raw) return null;\n  const {input_tokens: input, output_tokens: output} = raw;\n  const cached = (claude ? raw.cache_read_input_tokens : raw.cached_input_tokens) ?? 0;\n  const writes = claude ? raw.cache_creation_input_tokens ?? 0 : 0;\n  if (![input, output, cached, writes].every(isCount) || (!claude && cached > input)) return null;\n  const fresh = claude ? input + writes : input - cached;\n  return {fresh, cached, output};\n}\n\nfunction actionFor(name, args) {\n  if (name === 'write_stdin') {\n    if (typeof args === 'string') {\n      try { args = JSON.parse(args); } catch { return 'shell'; }\n    }\n    return args?.chars === '' ? 'wait' : 'shell';\n  }\n  switch (name) {\n    case 'wait': case 'wait_agent': case 'Wait': return 'wait';\n    case 'Bash': case 'exec_command': case 'shell': case 'shell_command': return 'shell';\n    case 'Read': case 'Grep': case 'Glob': case 'read_file': return 'read';\n    case 'Edit': case 'Write': case 'MultiEdit': case 'apply_patch': return 'edit';\n    default: return 'tool';\n  }\n}\n\nfunction combine(a, b) {\n  if (!a || a === 'model') return b;\n  return b === 'model' || a === b ? a : 'mixed';\n}\n\nfunction stream() {\n  return {calls: [], pending: 'model', seen: new Map(), duplicates: 0, invalid: 0, resets: 0, conflicts: 0};\n}\n\nfunction add(group, counts, line, key) {\n  const action = group.pending;\n  group.pending = 'model';\n  if (!counts) {\n    group.invalid++;\n    return;\n  }\n  if (counts.fresh + counts.cached + counts.output === 0) return;\n  if (key && group.seen.has(key)) {\n    group.duplicates++;\n    return;\n  }\n  if (group.calls.length >= MAX_CALLS) throw new Error('CALL_LIMIT');\n  const call = {line, ...counts, action};\n  group.calls.push(call);\n  if (key) group.seen.set(key, call);\n}\n\nconst hasUsage = value => value && (value.fresh || value.cached || value.output);\nconst inputOf = value => value.fresh + value.cached;\nconst exceeds = (a,b) => a.fresh > b.fresh || a.cached > b.cached || a.output > b.output;\nconst plus = (a,b) => ({fresh:a.fresh+b.fresh, cached:a.cached+b.cached, output:a.output+b.output});\n\nfunction snapshot(group, info, line) {\n  if (!info) return; // Rate-limit-only update.\n  const current = normalize(info.total_token_usage);\n  const previous = group.previous;\n  const rawLast = normalize(info.last_token_usage);\n  const last = hasUsage(rawLast) ? rawLast : null;\n  if ((!current && !rawLast) || (info.total_token_usage != null && !current)\n      || (info.last_token_usage != null && !rawLast)) group.invalid++;\n  if (!current) {\n    if (!last) { group.pending = 'model'; return; }\n    if (previous) group.previous = plus(previous, last);\n    else group.unanchored = group.unanchored ? plus(group.unanchored, last) : last;\n    add(group, last, line);\n    return;\n  }\n  // Cache reads are part of input. A changed split alone cannot advance the baseline.\n  if (previous && inputOf(current) === inputOf(previous) && current.output === previous.output) {\n    group.duplicates++;\n    if (current.cached !== previous.cached) group.conflicts++;\n    return;\n  }\n  group.previous = current;\n  if (!previous && group.unanchored) {\n    // Initial last-only rows bound what could be new in the first cumulative row.\n    if (!last) group.resets++;\n    else if (exceeds(plus(group.unanchored, last), current)) group.conflicts++;\n    else add(group, last, line);\n    group.unanchored = undefined;\n    group.pending = 'model';\n    return;\n  }\n  let delta = current;\n  if (previous) {\n    const input = inputOf(current) - inputOf(previous);\n    const output = current.output - previous.output;\n    if (input < 0 || output < 0) {\n      group.resets++;\n      group.pending = 'model';\n      if (last && !exceeds(last,current)) add(group, last, line);\n      else if (last) group.conflicts++;\n      return;\n    }\n    const cached = current.cached - previous.cached;\n    if (cached < 0 || cached > input) {\n      // The totals grew, but the split is inconsistent. Only trust a last call that fits.\n      group.conflicts++;\n      const fits = last && inputOf(last) <= input && last.output <= output;\n      const counts = fits ? last : {fresh:input, cached:0, output};\n      if (!fits || info.last_token_usage.cached_input_tokens == null) counts.cacheUnknown = true;\n      add(group, counts, line);\n      return;\n    }\n    delta = {fresh:input - cached, cached, output};\n  }\n  if (last && exceeds(last,delta)) {\n    group.conflicts++;\n    add(group, delta, line);\n  } else {\n    add(group, last ?? delta, line);\n  }\n}\n\nfunction readClaude(group, row, line) {\n  const {message} = row;\n  if (!message) return;\n  let action = 'model';\n  if (Array.isArray(message.content)) {\n    for (const block of message.content) {\n      if (block?.type === 'tool_use') action = combine(action, actionFor(block.name, block.input));\n    }\n  }\n  const counts = normalize(message.usage, true);\n  const id = typeof message.id === 'string' && message.id;\n  const key = id && JSON.stringify([id, typeof row.requestId === 'string' ? row.requestId : '']);\n  const previous = key && group.seen.get(key);\n  if (message.usage != null && !counts) group.invalid++;\n  if (previous) previous.action = combine(previous.action, action);\n  if (!hasUsage(counts)) {\n    // A tool-only fragment can arrive before or after its usage row.\n    if (key && !previous && action !== 'model') {\n      if (group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');\n      group.seen.set(key, {action});\n    }\n    return;\n  }\n  if (previous?.line) {\n    group.duplicates++;\n    if (counts.output >= previous.output) Object.assign(previous, counts, {line});\n    return;\n  }\n  if (key && !previous && group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');\n  group.pending = previous?.action ?? action;\n  if (previous) group.seen.delete(key);\n  add(group, counts, line, key);\n}\n\nfunction parseLog(text) {\n  if (text.length > 64 * MiB || encoder.encode(text).length > 64 * MiB) throw new Error('SIZE_LIMIT');\n  const records = stream(), snapshots = stream(), claude = stream();\n  let invalid = 0, line = 0, nonempty = 0;\n  let firstTime, lastTime, badClock = false, timedEnd = false;\n  // Walking delimiters avoids allocating one array entry per newline in large files.\n  for (let start = 0; start < text.length;) {\n    const next = text.indexOf('\\n', start);\n    const end = next < 0 ? text.length : next;\n    const raw = text.slice(start, end);\n    start = end + 1;\n    line++;\n    if (raw.length > 4 * MiB || (raw.length > MiB && encoder.encode(raw).length > 4 * MiB)) {\n      throw new Error('LINE_LIMIT');\n    }\n    if (!raw.trim()) continue;\n    nonempty++;\n    let row;\n    try { row = JSON.parse(raw.trim()); } catch { invalid++; continue; }\n    timedEnd = row?.timestamp != null;\n    if (!timedEnd && nonempty === 1) badClock = true;\n    if (timedEnd && !badClock) {\n      const time = eventTime(row.timestamp);\n      if (!Number.isFinite(time) || time < lastTime) badClock = true;\n      firstTime ??= time;\n      lastTime = time;\n    }\n    const p = row?.payload;\n    if (row?.type === 'assistant') {\n      readClaude(claude, row, line);\n    } else if (row?.type === 'response_item' && typeof p?.type === 'string' && p.type.endsWith('_call')) {\n      const category = p.type === 'function_call' ? actionFor(p.name, p.arguments)\n        : p.type === 'custom_tool_call' && p.name === 'apply_patch' ? 'edit' : 'tool';\n      for (const group of [records, snapshots]) group.pending = combine(group.pending, category);\n    } else if (row?.type === 'token_usage_record') {\n      const id = typeof p?.response_id === 'string' && p.response_id;\n      add(records, normalize(p?.usage), line, id);\n    } else if (row?.type === 'event_msg' && p?.type === 'token_count') {\n      snapshot(snapshots, p.info, line);\n    }\n  }\n  if (!nonempty) throw new Error('EMPTY');\n  if (claude.calls.length && (records.calls.length || snapshots.calls.length)) throw new Error('MIXED');\n  const chosen = records.calls.length ? records : claude.calls.length ? claude : snapshots;\n  if (!chosen.calls.length) throw new Error('UNSUPPORTED');\n  const {calls, duplicates, resets} = chosen;\n  return {\n    provider: chosen === claude ? 'Claude Code' : 'Codex',\n    source: chosen === claude ? 'messages' : chosen === records ? 'records' : 'snapshots',\n    elapsedMs: timedEnd && !badClock && lastTime > firstTime ? lastTime - firstTime : null,\n    calls,\n    diagnostics: {\n      invalid: invalid + chosen.invalid + (chosen === snapshots ? records.invalid : 0),\n      duplicates, resets, conflicts: chosen.conflicts,\n      alternate: chosen === records ? snapshots.calls.length : 0,\n      alternateInvalid: chosen === records ? snapshots.invalid : 0,\n      alternateResets: chosen === records ? snapshots.resets : 0,\n      alternateConflicts: chosen === records ? snapshots.conflicts : 0\n    }\n  };\n}\n\n// Included after the parser in a one-use worker. Never return exception details.\nself.onmessage = async ({data}) => {\n  try {\n    const file = data.file ?? data;\n    if (file.size > 64 * MiB) throw new Error('SIZE_LIMIT');\n    const buffer = await file.arrayBuffer();\n    let content;\n    try {\n      content = new TextDecoder('utf-8', {fatal:true}).decode(buffer,{stream:!!data.live});\n    } catch {\n      throw new Error('UTF8');\n    }\n    // Check append-only continuity before applying a new snapshot to old alerts.\n    const hash = async bytes => new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.');\n    if (data.prefix && (data.prefix.size > buffer.byteLength ||\n        await hash(new Uint8Array(buffer,0,data.prefix.size)) !== data.prefix.digest)) {\n      self.postMessage({error:'changedFile'});\n      return;\n    }\n    const digest = data.compare || data.live ? await hash(buffer) : null;\n    let session;\n    try { session = parseLog(content); }\n    catch (error) {\n      if (!data.live || !['EMPTY','UNSUPPORTED'].includes(error.message)) throw error;\n      session = null;\n    }\n    self.postMessage({session,digest});\n  } catch (error) {\n    const allowed = ['EMPTY','UNSUPPORTED','MIXED','SIZE_LIMIT','CALL_LIMIT','LINE_LIMIT','UTF8'];\n    self.postMessage({error:allowed.includes(error.message) ? error.message : 'READ'});\n  }\n};\n";
 const sizeOf = c => c.fresh + c.output + c.cached;
 const share = c => c.cached / (c.fresh + c.cached || 1);
 const percent = ratio => Math.round(ratio * 100) + '%';
+
+function isSpike(calls,i) {
+  if (i < 3 || sizeOf(calls[i]) < 4096) return false;
+  const recent = calls.slice(Math.max(0,i-5),i).map(sizeOf).sort((a,b)=>a-b);
+  return sizeOf(calls[i]) >= recent[Math.floor((recent.length-1)/2)] + recent[Math.floor(recent.length/2)];
+}
+
+function watchSignals(previous,session,limit) {
+  if (!previous || previous.source !== session.source || previous.provider !== session.provider) return [];
+  const old = previous.calls.length ? analyze(previous) : {issues:[],totals:{total:0}};
+  const now = analyze(session);
+  const known = new Set(old.issues.map(x=>x.kind+x.start));
+  const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(x.kind+x.start));
+  for (let i = Math.max(0, previous.calls.length-1); i < session.calls.length; i++) {
+    if (isSpike(session.calls,i) && (i >= previous.calls.length || !isSpike(previous.calls,i))) {
+      events.push({kind:'spike', start:i, end:i, tokens:sizeOf(session.calls[i])});
+    }
+  }
+  if (limit > 0 && old.totals.total < limit && now.totals.total >= limit) {
+    let sum = 0;
+    const end = session.calls.findIndex(call=>(sum += sizeOf(call)) >= limit);
+    events.push({kind:'budget',end,limit,tokens:now.totals.total});
+  }
+  return events.sort((a,b)=>a.end-b.end);
+}
 
 function analyze({calls}) {
   let peak = 0, run = 0, runTokens = 0;
@@ -312,11 +441,13 @@ function pageFor(length, selected, count) {
 
 const tips = {
   en: {
+    spike: ['Usage spike', 'Check which tool output or new input made this call at least twice the recent median.'],
     peak: ['Largest call', 'Check the previous tool result and the context included in this call.'],
     wait: ['Repeated waits', 'Check for polling. If possible, wait for completion or increase the polling interval.'],
     cache: ['Cache share fell', 'Compare the model and the stable prefix. Cache expiry can also change this ratio.']
   },
   zh: {
+    spike: ['用量突增', '本次用量至少是近期中位数的两倍。检查刚加入的上下文和工具输出。'],
     peak: ['用量最高', '检查上一次工具返回的内容，以及这次请求携带的上下文。'],
     wait: ['连续等待', '检查是否在反复查询进度。可以尝试等待完成通知，或延长每次查询的间隔。'],
     cache: ['缓存占比下降', '对照模型和输入开头是否改变。缓存过期也可能影响占比。']
@@ -353,6 +484,42 @@ function diagnosticsText(session, lang) {
     .filter(Boolean).join(' · ');
 }
 
+function recommendations(session,lang,summary = analyze(session)) {
+  const zh = lang === 'zh', calls = session.calls, items = [];
+  const wait = summary.issues.filter(i=>i.kind === 'wait').sort((a,b)=>b.tokens-a.tokens)[0];
+  const drop = summary.issues.find(i=>i.kind === 'cache');
+  if (wait) {
+    const d = describe(wait,calls,lang);
+    const n = wait.end-wait.start+1;
+    items.push({kind:'wait',index:wait.end,text:d.span+' · '+d.detail+' · '+(zh
+      ? '连续等待 '+n+' 次。检查轮询间隔，可改为等待完成通知。'
+      : n+' consecutive waits. Increase the polling interval or wait for a completion signal.')});
+  }
+  if (drop) {
+    const d = describe(drop,calls,lang);
+    items.push({kind:'cache',index:drop.end,text:d.span+' · '+d.detail+' · '+(zh
+      ? '缓存占比下降。核对模型和前缀，把不变的说明放在前面，易变内容放在末尾。'
+      : 'Cache share fell. Check the model and move changing details after the stable instructions.')});
+  }
+  let spike = -1, highest = 0;
+  for (let i=0; i<calls.length; i++) {
+    if (calls[i].fresh > calls[highest].fresh) highest = i;
+    if ((spike < 0 || sizeOf(calls[i]) > sizeOf(calls[spike])) && isSpike(calls,i)) spike = i;
+  }
+  if (spike >= 0) {
+    const n = sizeOf(calls[spike]).toLocaleString('en-US');
+    items.push({kind:'spike',index:spike,text:'#'+(spike+1)+' · '+n+' tokens · '+(zh
+      ? '用量至少是近期中位数的两倍。检查上次工具输出，试用行号范围或只返回匹配部分。'
+      : 'At least twice the recent median. Try limiting tool output to matching lines or a smaller range.')});
+  } else if (calls[highest].fresh && !calls[highest].cacheUnknown) {
+    const n = calls[highest].fresh.toLocaleString('en-US');
+    items.push({kind:'input',index:highest,text:'#'+(highest+1)+' · '+(zh
+      ? '新增输入 '+n+' Token。核对是否重复附上整份文件，尝试只提供修改段落。'
+      : n+' new input tokens. Check for repeated full files and try supplying only the changed sections.')});
+  }
+  return items;
+}
+
 function markdown(session, lang) {
   const {totals: t, issues} = analyze(session);
   const zh = lang === 'zh';
@@ -370,9 +537,126 @@ function markdown(session, lang) {
     const d = describe(issue, session.calls, lang);
     lines.push('- **' + d.title + '** · ' + d.span + ' · ' + d.reference + ' · ' + d.detail, '  ' + d.tip);
   }
+  const actions = recommendations(session,lang,{issues});
+  if (actions.length) lines.push('',zh?'## 优化建议':'## Next steps','',...actions.map(x=>'- '+x.text));
   lines.push('', zh ? '按记录统计。工具关联仅供排查，费用以实际账单为准。'
     : 'Based on recorded usage. Tool associations are approximate. Check your provider for billing.', '');
   return lines.join('\n');
+}
+
+
+
+function measureFile(session) {
+  const {invalid,resets,conflicts} = session.diagnostics;
+  const {totals} = analyze(session);
+  return {...totals,provider:session.provider,elapsedMs:session.elapsedMs,
+    calls:session.calls.length,waits:session.calls.filter(c=>c.action === 'wait').length,
+    incomplete:!!(invalid || resets || conflicts)};
+}
+
+function summarizeRun(run) {
+  const primary = run.sessions[0];
+  const manual = run.seconds != null && run.seconds !== '';
+  const seconds = Number(run.seconds);
+  const ms = manual ? (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 31536000
+    ? seconds * 1000 : null) : primary.elapsedMs;
+  const totals = {total:0,fresh:0,cached:0,output:0,calls:0,waits:0,files:run.sessions.length,
+    provider:primary.provider, ms, manual, pass:!!run.pass, incomplete:false};
+  for (const s of run.sessions) {
+    if (s.incomplete || s.provider !== primary.provider) totals.incomplete = true;
+    for (const k of ['total','fresh','cached','output','calls','waits']) totals[k] += s[k];
+  }
+  totals.excluding = totals.fresh + totals.output;
+  return totals;
+}
+
+function lower(a,b) {
+  const difference = Math.abs(a-b);
+  return {side:a === b ? null : a < b ? 0 : 1, difference,
+    percent:Math.round(1000 * difference / Math.max(a,b,1)) / 10};
+}
+
+function compareRuns(a,b,matched) {
+  const left = summarizeRun(a), right = summarizeRun(b);
+  const reason = left.provider !== right.provider ? 'providers'
+    : left.incomplete || right.incomplete ? 'incomplete'
+    : !matched || !left.pass || !right.pass ? 'pending' : '';
+  return {left,right,reason,
+    tokens:reason ? null : lower(left.total,right.total),
+    time:!reason && left.ms && right.ms && left.manual === right.manual ? lower(left.ms,right.ms) : null};
+}
+
+const comparisonText = {
+  en:{
+    title:'Run comparison', synthetic:'Synthetic example · not a benchmark', pending:'Confirm the same task and both results before comparing.',
+    providers:'Different providers. Review the numbers separately.',
+    incomplete:'Invalid rows, resets, conflicts or mixed providers. Check the files before comparing.',
+    timing:'Time unavailable. Use measured seconds for both runs or two valid log spans.',
+    sameTokens:'Equal token totals.', sameTime:'Equal time.',
+    fields:['Total tokens','Excluding reads','New input','Cache reads','Output','Calls','Wait-only calls','Elapsed','Files','Source','Accepted'],
+    yes:'Yes', no:'Unconfirmed', manual:'measured', span:'log span', unknown:'Unknown',
+    scope:'One pair only. Percentages use the larger value. Log spans include idle time. Check for missing or overlapping child sessions.',
+    basis:'Same task, settings and coverage confirmed'
+  },
+  zh:{
+    title:'会话对比', synthetic:'模拟示例 · 不代表实测结果', pending:'确认任务条件一致且双方均通过验收后，再比较结果。',
+    providers:'两组使用的工具不同，仅展示各自数据。',
+    incomplete:'存在无效行、计数回退、冲突或混用工具，请先核对文件。',
+    timing:'耗时不可比。请两边都填实测秒数，或使用两份时间完整的记录。',
+    sameTokens:'两组 Token 总量相同。',sameTime:'两组耗时相同。',
+    fields:['Token 总量','排除缓存读取','新增输入','缓存读取','输出','调用次数','仅等待的调用','耗时','文件数','来源','验收通过'],
+    yes:'是', no:'未确认', manual:'实测', span:'记录跨度', unknown:'未知',
+    scope:'只比较本次任务，百分比以较大值为基准。记录跨度含空闲时间，请核对子会话是否遗漏或重叠。',
+    basis:'同一任务、相同设置且统计范围一致'
+  }
+};
+
+const pairLabels = generic => generic ? ['A','B'] : ['Aegis','Superpowers'];
+const pairNumber = n => n.toLocaleString('en-US');
+const pairSeconds = (ms,lang) => pairNumber(ms/1000) + (lang === 'zh' ? ' 秒' : ' s');
+
+function comparisonView(a,b,matched,lang,generic=false) {
+  const t = comparisonText[lang], names = pairLabels(generic);
+  const result = compareRuns(a,b,matched);
+  function verdict(metric) {
+    const diff = result[metric], time = metric === 'time';
+    if (!diff) return t.timing;
+    if (diff.side === null) return time ? t.sameTime : t.sameTokens;
+    const name = names[diff.side], pct = (diff.percent || '<0.1')+'%';
+    const amount = time ? pairSeconds(diff.difference,lang) : pairNumber(diff.difference)+' Token';
+    if (lang === 'zh') return name + (time ? ' 快了 ' : ' 少用 ') + amount + '（' + pct + '）。';
+    return name + (time ? ' finished '+amount+' sooner' : ' used '+pairNumber(diff.difference)+' fewer tokens') +
+      ' (' + pct + ').';
+  }
+  const output = result.reason ? [t[result.reason]] : [verdict('tokens'),verdict('time')];
+  const cells = side => [side.total,side.excluding,side.fresh,side.cached,side.output,side.calls,side.waits]
+    .map(pairNumber).concat([side.ms ? pairSeconds(side.ms,lang)+' · '+(side.manual?t.manual:t.span) : t.unknown,
+      String(side.files),side.provider === 'Codex' ? 'Codex' : 'Claude Code',side.pass?t.yes:t.no]);
+  const l = cells(result.left), r = cells(result.right);
+  let next = '';
+  if (!result.reason) {
+    const zh = lang === 'zh';
+    const candidates = [
+      ['fresh','新增输入','new input tokens','先检查重复上下文，缩小读取范围。','Check repeated context and narrow file reads.'],
+      ['cached','缓存读取','cache reads','检查重复调用和上下文长度，保留可复用的前缀。','Check repeated calls and context length. Keep reusable prefixes.'],
+      ['output','输出','output tokens','检查是否重复生成相同内容。','Check for repeated generation of the same output.']
+    ];
+    const gap = k => Math.abs(result.left[k]-result.right[k]);
+    const [key,cn,en,zhTip,enTip] = candidates.sort((a,b)=>gap(b[0])-gap(a[0]))[0];
+    const name = names[result.left[key] > result.right[key] ? 0 : 1];
+    if (gap(key)) next = zh ? '优化建议 · '+name+' 的'+cn+'多 '+pairNumber(gap(key))+' Token。'+zhTip
+      : 'Next steps · '+name+' recorded '+pairNumber(gap(key))+' more '+en+'. '+enTip;
+  }
+  return {names,output,next,rows:t.fields.map((label,i)=>[label,l[i],r[i]])};
+}
+
+function compareMarkdown(a,b,matched,lang,generic=false,demo=false) {
+  const t = comparisonText[lang];
+  const {names,output,rows,next} = comparisonView(a,b,matched,lang,generic);
+  const table = cells => '| '+cells.join(' | ')+' |';
+  return ['# BurnReel · '+t.title, '', demo ? '**'+t.synthetic+'**' : '',
+    t.basis+' · '+(matched?t.yes:t.no), '', ...output, '',
+    table(['',...names]),'| --- | ---: | ---: |',...rows.map(table),'',next,'',t.scope,''].join('\n');
 }
 
 // Handwritten synthetic counters. No transcript data is embedded.
@@ -399,6 +683,7 @@ function example() {
 const $ = id => document.getElementById(id);
 const ui = {
   en: {
+    nextSteps:'Next steps',
     private:'Local only', heading:'Session breakdown',
     intro:'Drop a Codex or Claude Code JSONL file here.', find:'Where are my logs?',
     open:'Open JSONL', save:'Export report', loading:'Reading locally…', reset:'Clear file',
@@ -420,6 +705,7 @@ const ui = {
     READ:'Could not read this file. Try a modern browser with local workers enabled.'
   },
   zh: {
+    nextSteps:'优化建议',
     private:'仅本地处理', heading:'会话用量分析',
     intro:'拖入 Codex 或 Claude Code 的 JSONL 文件。', find:'日志在哪？',
     open:'打开 JSONL', save:'导出报告', loading:'正在本地读取…', reset:'清除文件',
@@ -474,6 +760,7 @@ function render() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   $('lang').textContent = lang === 'zh' ? 'English' : '中文';
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
+  renderModes();
   for (const id of ['prevPage','nextPage','back','forward']) $(id).setAttribute('aria-label', t(id));
   $('error').textContent = errorCode ? t(errorCode) + ' ' + t('example') + ' ↓' : '';
   $('error').hidden = !errorCode;
@@ -487,6 +774,16 @@ function render() {
   $('warnings').hidden = !warnings;
   for (const key of ['total', ...keys]) $(key).textContent = fmt(summary.totals[key]);
   renderFindings();
+  const advice = recommendations(data,lang,summary);
+  $('nextSteps').hidden = !advice.length;
+  $('advice').replaceChildren(...advice.map(item=>{
+    const button = node('button',item.text);
+    button.onclick = () => {
+      select(item.index,undefined,true);
+      $('inspect').scrollIntoView({block:'nearest'});
+    };
+    return button;
+  }));
   renderPlot();
   inspect();
 }
@@ -593,37 +890,50 @@ function select(index, issue, focusBar) {
 
 function cancel() {
   if (task) {
+    task.reject('CANCELLED');
     task.worker.terminate();
     URL.revokeObjectURL(task.url);
     task = null;
   }
 }
 
-function openFiles(files) {
+function readLocal(file,compare = false,live = false,prefix = null) {
+  return new Promise((resolve,reject) => {
+    if (!file?.name.toLowerCase().endsWith('.jsonl')) return reject('ONE');
+    if (file.size > 64 * 1024 ** 2) return reject('SIZE_LIMIT');
+    const url = URL.createObjectURL(new Blob([workerText], {type:'text/javascript'}));
+    try {
+      const worker = new Worker(url);
+      task = {worker, url, reject};
+      const finish = result => {
+        if (task?.worker !== worker) return;
+        if (result.error) reject(result.error);
+        else resolve(result);
+        cancel();
+      };
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = () => finish({error:'READ'});
+      worker.postMessage({file,compare,live,prefix});
+    } catch {
+      reject('READ');
+      URL.revokeObjectURL(url);
+      cancel();
+    }
+  });
+}
+
+async function openFiles(files) {
   cancel();
-  const file = files[0];
-  if (files.length !== 1 || !file?.name.toLowerCase().endsWith('.jsonl')) return show(example(),'ONE');
-  if (file.size > 64 * 1024 ** 2) return show(example(),'SIZE_LIMIT');
+  if (files.length !== 1) return show(example(),'ONE');
   data = summary = activeIssue = null;
   errorCode = '';
   $('results').hidden = $('error').hidden = true;
   $('loading').hidden = false;
-  const url = URL.createObjectURL(new Blob([workerText], {type:'text/javascript'}));
   try {
-    const worker = new Worker(url);
-    task = {worker, url};
-    const finish = ({session, error}) => {
-      if (task?.worker !== worker) return;
-      cancel();
-      show(session ?? example(), error);
-    };
-    worker.onmessage = event => finish(event.data);
-    worker.onerror = () => finish({error:'READ'});
-    worker.postMessage(file);
-  } catch {
-    URL.revokeObjectURL(url);
-    cancel();
-    show(example(),'READ');
+    const result = await readLocal(files[0]);
+    show(result.session);
+  } catch (code) {
+    if (code !== 'CANCELLED') show(example(),code);
   }
 }
 
@@ -648,27 +958,421 @@ $('file').onchange = event => {
   if (event.target.files.length) openFiles(event.target.files);
   event.target.value = '';
 };
-$('reset').onclick = () => { cancel(); show(example()); };
-$('export').onclick = () => {
-  if (!data) return;
+$('reset').onclick = () => {
+  if (mode === 'live') return stopWatch();
+  cancel();
+  show(example());
+};
+function downloadReport(filename,content) {
   const link = node('a');
-  link.download = 'burnreel' + (data.demo ? '-example' : '') + '.md';
-  link.href = URL.createObjectURL(new Blob([markdown(data,lang)],{type:'text/markdown;charset=utf-8'}));
+  link.download = filename;
+  link.href = URL.createObjectURL(new Blob([content],{type:'text/markdown;charset=utf-8'}));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$('export').onclick = () => {
+  if (data && (mode === 'session' || (mode === 'live' && !data.demo))) {
+    downloadReport('burnreel' + (data.demo ? '-example' : '') + '.md',markdown(data,lang));
+  }
 };
 document.ondragover = event => {
   event.preventDefault();
-  if (event.dataTransfer.types.includes('Files')) $('drop').hidden = false;
+  if (mode === 'session' && event.dataTransfer.types.includes('Files')) $('drop').hidden = false;
 };
 document.ondragleave = event => { if (!event.relatedTarget) $('drop').hidden = true; };
 document.ondrop = event => {
   event.preventDefault();
   $('drop').hidden = true;
-  if (event.dataTransfer.files.length) openFiles(event.dataTransfer.files);
+  if (mode === 'session' && event.dataTransfer.files.length) openFiles(event.dataTransfer.files);
 };
 for (const query of [mobile, medium]) query.onchange = renderPlot;
-show(example());
-</script>
+
+Object.assign(ui.en,{
+  sessionMode:'Session', compareMode:'Compare', liveMode:'Live watch',
+  compareTitle:'Compare runs', compareIntro:'Use the same task, model, settings and starting revision.',
+  tryPair:'Try example',neutral:'Use A/B labels',clearAll:'Clear all',pickRun:'Open main file',
+  replaceRun:'Replace main',childFiles:'Add child files',removeKids:'Remove children',
+  accepted:'Passed the same checks',seconds:'Measured seconds',optional:'Optional',
+  matched:'I verified the same task, settings and starting point, with comparable coverage and no overlaps.',
+  coverage:'Add only separate child sessions not counted in the main file. Up to 8 files per side. Changing views clears the data.',
+  repeatedFile:'This file is already counted. Pick a different session.',
+  fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter whole seconds from 1 to 31,536,000.',
+  noMain:'Open a main file first.',ready:'Local comparison',fileLabel:'Files',
+  swapHint:'Drop a main file here'
+});
+Object.assign(ui.zh,{
+  sessionMode:'会话分析',compareMode:'多会话对比',liveMode:'实时提醒',
+  compareTitle:'对比两次运行',compareIntro:'用同一任务、模型、设置和起始代码，比较两边的用量和耗时。',
+  tryPair:'试用示例',neutral:'使用 A/B 标签',clearAll:'全部清除',pickRun:'打开主会话',
+  replaceRun:'更换主会话',childFiles:'添加子会话',removeKids:'移除子会话',
+  accepted:'已通过相同验收',seconds:'实测秒数',optional:'选填',
+  matched:'已确认任务、设置和起点相同，统计范围一致，没有重复计入子会话。',
+  coverage:'只添加主文件尚未计入的独立子会话。每组最多 8 个文件，切换页面会清除数据。',
+  repeatedFile:'这份文件已计入，请选择另一份会话。',fileCount:'每组最多 8 个文件，含主会话。',
+  timeInvalid:'请输入 1 到 31,536,000 之间的整数秒数。',noMain:'请先打开主会话。',
+  ready:'本地对比',fileLabel:'文件数',swapHint:'或将主会话拖入此处'
+});
+
+let mode = 'session';
+const sides = ['a','b'];
+const emptyRun = () => ({sessions:[],hashes:[]});
+let runs = [emptyRun(),emptyRun()], pairDemo = false, pairError = '', importing = false, batch = 0;
+
+function setupCard(k,index) {
+  const card = node('article',undefined,'runCard');
+  const label = node('h2');
+  label.id = k+'Label';
+  const metric = node('strong');
+  metric.id = k+'Total';
+  const line = node('div',undefined,'row runHead');
+  line.append(label,metric);
+  const source = node('p',undefined,'sub runSource');
+  source.id = k+'Source';
+  card.append(line,source);
+  const controls = node('div',undefined,'runActions');
+  for (const type of ['Primary','Children']) {
+    const input = node('input');
+    input.id = k+type;
+    input.hidden = true;
+    input.type = 'file';
+    input.multiple = type === 'Children';
+    input.accept = '.jsonl';
+    const button = node('button');
+    button.id = k+type+'Button';
+    button.onclick = () => input.click();
+    const apply = list => {
+      if (list.length) loadRun(index,Array.from(list),input.multiple);
+    };
+    input.onchange = () => { apply(input.files); input.value = ''; };
+    if (!input.multiple) card.ondrop = event => {
+      event.preventDefault();
+      apply(event.dataTransfer.files);
+    };
+    controls.append(input,button);
+  }
+  const remove = node('button',undefined,'link');
+  remove.id = k+'Remove';
+  remove.dataset.t = 'removeKids';
+  remove.onclick = () => {
+    runs[index].sessions.splice(1);
+    runs[index].hashes.splice(1);
+    resetChoice(k);
+    pairError = '';
+    renderPair();
+  };
+  controls.append(remove);
+  const checks = node('div',undefined,'runChecks');
+  for (const field of ['Pass','Seconds']) {
+    const wrap = node('label'), text = node('span'), input = node('input');
+    input.id = k+field;
+    if (field === 'Pass') {
+      input.type = 'checkbox';
+      text.dataset.t = 'accepted';
+      wrap.append(input,text);
+    } else {
+      input.type = 'number';
+      input.inputMode = 'numeric';
+      input.min = '1';
+      input.max = '31536000';
+      text.dataset.t = 'seconds';
+      wrap.append(text,input);
+    }
+    input.oninput = () => {
+      if (field === 'Seconds') $(k+'Pass').checked = $('matched').checked = false;
+      renderPair();
+    };
+    checks.append(wrap);
+  }
+  card.append(controls,checks);
+  $('runCards').append(card);
+}
+
+function resetChoice(k) {
+  $(k+'Seconds').value = '';
+  $(k+'Pass').checked = $('matched').checked = false;
+}
+
+function clearPair() {
+  batch++;
+  cancel();
+  pairError = '';
+  pairDemo = importing = false;
+  runs = [emptyRun(),emptyRun()];
+  sides.forEach(resetChoice);
+  renderPair();
+}
+
+async function loadRun(index,files,children) {
+  if (importing || mode !== 'compare') return;
+  if (pairDemo) clearPair();
+  const epoch = ++batch, run = runs[index];
+  resetChoice(sides[index]);
+  if (!children) runs[index] = emptyRun();
+  pairError = '';
+  importing = true;
+  renderPair();
+  try {
+    if (children && !run.sessions.length) throw 'noMain';
+    if (!children && files.length !== 1) throw 'ONE';
+    const next = runs[index];
+    if (next.sessions.length + files.length > 8) throw 'fileCount';
+    const pending = [];
+    const seen = new Set(runs.flatMap(r=>r.hashes));
+    for (const file of files) {
+      const item = await readLocal(file,true);
+      if (epoch !== batch) return;
+      if (seen.has(item.digest)) throw 'repeatedFile';
+      seen.add(item.digest);
+      pending.push({session:measureFile(item.session),digest:item.digest});
+    }
+    for (const item of pending) {
+      next.sessions.push(item.session);
+      next.hashes.push(item.digest);
+    }
+  } catch (code) {
+    if (epoch === batch) pairError = typeof code === 'string' ? code : 'READ';
+  } finally {
+    if (epoch === batch) { importing = false; renderPair(); }
+  }
+}
+
+function pairArgs() {
+  return [...runs.map((run,i)=>({...run,pass:$(sides[i]+'Pass').checked,
+    seconds:$(sides[i]+'Seconds').value})), $('matched').checked,lang,pairDemo || $('generic').checked,pairDemo];
+}
+
+function renderPair() {
+  const names = pairLabels(pairDemo || $('generic').checked), copy = comparisonText[lang];
+  $('generic').disabled = pairDemo;
+  let badSeconds = false;
+  sides.forEach((k,i)=>{
+    const {sessions} = runs[i], loaded = sessions.length > 0;
+    $(k+'Label').textContent = names[i];
+    $(k+'Total').textContent = loaded ? fmt(summarizeRun(runs[i]).total) : '—';
+    $(k+'Source').textContent = loaded ? sessions[0].provider+' · '+t('fileLabel')+' '+sessions.length+' · '+copy.fields[0]
+      : t('swapHint');
+    $(k+'PrimaryButton').textContent = t(loaded?'replaceRun':'pickRun');
+    $(k+'ChildrenButton').textContent = t('childFiles');
+    $(k+'PrimaryButton').disabled = importing;
+    $(k+'ChildrenButton').disabled = !loaded || importing || pairDemo;
+    for (const type of ['PrimaryButton','ChildrenButton']) {
+      const button = $(k+type);
+      button.setAttribute('aria-label',names[i]+' · '+button.textContent);
+    }
+    $(k+'Remove').hidden = sessions.length < 2;
+    $(k+'Remove').disabled = importing;
+    const input = $(k+'Seconds');
+    input.placeholder = t('optional');
+    input.disabled = $(k+'Pass').disabled = !loaded || importing || pairDemo;
+    badSeconds ||= !input.validity.valid;
+  });
+  const ready = !importing && runs.every(r=>r.sessions.length);
+  $('matched').disabled = !ready || pairDemo;
+  $('compareLoading').hidden = !importing;
+  const error = badSeconds ? 'timeInvalid' : pairError;
+  $('compareError').textContent = error ? t(error) : '';
+  $('compareError').hidden = !error;
+  $('compareReport').disabled = !ready || !!error;
+  $('comparison').hidden = !ready || !!error;
+  $('pairTable').replaceChildren();
+  $('verdict').replaceChildren();
+  $('pairTip').textContent = '';
+  if (!ready || error) return;
+  const view = comparisonView(...pairArgs());
+  $('pairSource').textContent = pairDemo ? copy.synthetic : t('ready');
+  $('pairScope').textContent = copy.scope;
+  $('pairTip').hidden = !view.next;
+  $('pairTip').textContent = view.next;
+  $('verdict').append(...view.output.map(line=>node('p',line)));
+  for (const [i,row] of [['',...view.names],...view.rows].entries()) {
+    const tr = node('tr');
+    row.forEach((value,j)=>{
+      const cell = node(!i || !j ? 'th' : 'td',value);
+      if (cell.tagName === 'TH') cell.scope = i ? 'row' : 'col';
+      tr.append(cell);
+    });
+    $('pairTable').append(tr);
+  }
+}
+
+sides.forEach(setupCard);
+$('compareClear').onclick = clearPair;
+$('generic').onchange = $('matched').onchange = renderPair;
+$('compareReport').onclick = () => downloadReport('burnreel-comparison.md',compareMarkdown(...pairArgs()));
+$('compareDemo').onclick = () => {
+  clearPair();
+  pairDemo = true;
+  const a = example(), b = example();
+  a.elapsedMs = 240000;
+  b.elapsedMs = 300000;
+  b.calls = b.calls.map(c=>({...c,fresh:Math.round(c.fresh*0.7)}));
+  runs[0].sessions.push(measureFile(a));
+  runs[1].sessions.push(measureFile(b));
+  $('aPass').checked = $('bPass').checked = $('matched').checked = true;
+  renderPair();
+};
+
+function renderModes() {
+  $('singlePanel').hidden = mode === 'compare';
+  $('comparePanel').hidden = mode !== 'compare';
+  $('livePanel').hidden = mode !== 'live';
+  $('open').hidden = mode === 'live';
+  $('export').disabled = !data || (mode === 'live' && !!data.demo);
+  $('singleTitle').textContent = t(mode === 'live'?'liveMode':'heading');
+  $('singleIntro').textContent = t(mode === 'live'?'watchIntro':'intro');
+  $('results').hidden = !data || (mode === 'live' && data.demo);
+  for (const k of ['session','compare','live']) $(k+'Mode').setAttribute('aria-pressed',mode === k);
+  if (mode === 'compare') renderPair();
+  if (mode === 'live') renderWatch();
+}
+
+for (const k of ['session','compare','live']) $(k+'Mode').onclick = () => {
+  if (mode === k) return;
+  if (mode === 'live') stopWatch();
+  if (mode === 'compare') clearPair();
+  cancel();
+  mode = k;
+  show(example());
+};
+
+Object.assign(ui.en,{
+  watchIntro:'Follow a growing JSONL file in this tab.',
+  watchStart:'Start watching',watchStop:'Stop and clear',manual:'Select / refresh manually',
+  budget:'Token limit',budgetReached:'Token limit crossed',watchIdle:'Choose a file to establish a baseline.',
+  watching:'Watching · checks about every 3 seconds',watchStopped:'Stopped · data cleared',
+  choosing:'Waiting for a file…',watchEmpty:'No usage yet. Waiting for new records.',
+  manualReady:'Manual mode · reselect the same file to check for new calls.',
+  denied:'File unavailable or permission lost. Choose it again.',
+  changedFile:'File shrank or earlier content changed. Start a new watch.',
+  unsupportedPicker:'Automatic watching is unavailable here. Use manual refresh.',
+  watchHelp:'Only new events trigger in-page alerts. Keep this tab open. First read sets the baseline.',
+  invalidBudget:'Enter a positive whole token limit.',limitHint:'Optional'
+});
+Object.assign(ui.zh,{
+  watchIntro:'跟踪一个正在写入的 JSONL 文件。',
+  watchStart:'开始跟踪',watchStop:'停止并清除',manual:'手动选择或刷新',
+  budget:'Token 提醒值',budgetReached:'达到提醒值',watchIdle:'请先选择文件，建立用量基线。',
+  watching:'跟踪中 · 约每 3 秒检查一次',watchStopped:'已停止并清除',
+  choosing:'正在选择文件…',watchEmpty:'尚无用量，等待写入新记录。',
+  manualReady:'手动模式 · 重选同一文件即可检查新增调用。',
+  denied:'文件不可用或读取权限已失效，请重新选择。',
+  changedFile:'文件缩短、原有内容或记录类型改变，请重新开始跟踪。',
+  unsupportedPicker:'当前浏览器无法自动跟踪，请使用手动刷新。',
+  watchHelp:'首次读取建立基线，只在页面内提醒新增事件。请保持页面打开。',
+  invalidBudget:'提醒值须为正整数。',limitHint:'选填'
+});
+
+let watchEpoch = 0, timer, watchState = 'watchIdle', observed, alarms = [];
+let pickerActive = false;
+
+function renderWatch() {
+  const supported = typeof window.showOpenFilePicker === 'function';
+  $('watchStart').disabled = !supported || pickerActive;
+  $('watchStop').disabled = !observed && !pickerActive && watchState !== 'loading';
+  $('manual').disabled = pickerActive || watchState === 'loading';
+  $('budget').placeholder = t('limitHint');
+  $('watchState').textContent = t(watchState);
+  $('watchHelp').textContent = (!supported ? t('unsupportedPicker')+' ' : '') +
+    t('watchHelp') + (!$('budget').validity.valid ? ' '+t('invalidBudget') : '');
+  const area = $('alarms');
+  area.hidden = !alarms.length;
+  area.replaceChildren();
+  for (const info of alarms) {
+    if (info.kind === 'budget') {
+      area.append(node('p',t('budgetReached')+' · '+fmt(info.limit)+' · '+fmt(info.tokens)+' tokens'));
+    } else {
+      const d = describe(info,data.calls,lang);
+      const button = node('button',d.title+' · '+d.span+' · '+d.detail);
+      button.onclick = () => {
+        select(info.end,info,true);
+        $('inspect').scrollIntoView({block:'nearest'});
+      };
+      area.append(button);
+    }
+  }
+}
+
+function stopWatch(state = 'watchStopped') {
+  ++watchEpoch;
+  clearTimeout(timer);
+  cancel();
+  observed = null;
+  alarms = [];
+  pickerActive = false;
+  watchState = state;
+  show(example());
+}
+
+async function updateObserved(file,epoch) {
+  if (observed && file.size < observed.size) throw 'changedFile';
+  if (pickerActive && file.size === observed?.size && file.lastModified === observed.modified) return;
+  const prefix = observed && {size:observed.size,digest:observed.digest};
+  const {session,digest} = await readLocal(file,false,true,prefix);
+  if (epoch !== watchEpoch) return;
+  const last = observed?.session;
+  if (last && (!session || session.source !== last.source || session.provider !== last.provider ||
+      session.calls.length < last.calls.length)) throw 'changedFile';
+  const hadBaseline = !!observed;
+  observed = {session,size:file.size,modified:file.lastModified,digest};
+  if (!session) {
+    watchState = 'watchEmpty';
+    renderWatch();
+    return;
+  }
+  const threshold = $('budget');
+  const baseline = hadBaseline && !last ? {...session,calls:[]} : last;
+  const signals = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0);
+  alarms = alarms.concat(signals).slice(-6);
+  watchState = pickerActive ? 'watching' : 'manualReady';
+  show(session);
+}
+
+async function poll(handle,epoch) {
+  if (epoch !== watchEpoch) return;
+  try {
+    const file = await handle.getFile();
+    if (epoch !== watchEpoch) return;
+    await updateObserved(file,epoch);
+    if (epoch === watchEpoch) timer = setTimeout(()=>poll(handle,epoch),3000);
+  } catch (error) {
+    if (epoch === watchEpoch) stopWatch(typeof error === 'string' ? error : 'denied');
+  }
+}
+
+$('watchStart').onclick = async () => {
+  stopWatch('choosing');
+  const epoch = watchEpoch;
+  pickerActive = true;
+  renderWatch();
+  try {
+    const [handle] = await window.showOpenFilePicker({
+      multiple:false,types:[{description:'JSONL',accept:{'application/json':['.jsonl']}}]
+    });
+    if (epoch === watchEpoch) await poll(handle,epoch);
+  } catch (error) {
+    if (epoch === watchEpoch) stopWatch(error.name === 'AbortError' ? 'watchStopped' : 'denied');
+  }
+};
+$('watchStop').onclick = () => stopWatch();
+$('budget').oninput = renderWatch;
+$('manual').onclick = () => {
+  const epoch = ++watchEpoch;
+  const picker = $('watchFile').cloneNode();
+  $('watchFile').replaceWith(picker);
+  picker.onchange = async () => {
+    const [file] = picker.files;
+    picker.value = '';
+    if (epoch !== watchEpoch || mode !== 'live' || pickerActive || !file) return;
+    watchState = 'loading';
+    renderWatch();
+    try { await updateObserved(file,epoch); }
+    catch (error) {
+      if (epoch === watchEpoch) stopWatch(typeof error === 'string' ? error : 'READ');
+    }
+  };
+  picker.click();
+};
+
+show(example());</script>
 </body>
 </html>

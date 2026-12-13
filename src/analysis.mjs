@@ -2,6 +2,31 @@ export const sizeOf = c => c.fresh + c.output + c.cached;
 export const share = c => c.cached / (c.fresh + c.cached || 1);
 export const percent = ratio => Math.round(ratio * 100) + '%';
 
+function isSpike(calls,i) {
+  if (i < 3 || sizeOf(calls[i]) < 4096) return false;
+  const recent = calls.slice(Math.max(0,i-5),i).map(sizeOf).sort((a,b)=>a-b);
+  return sizeOf(calls[i]) >= recent[Math.floor((recent.length-1)/2)] + recent[Math.floor(recent.length/2)];
+}
+
+export function watchSignals(previous,session,limit) {
+  if (!previous || previous.source !== session.source || previous.provider !== session.provider) return [];
+  const old = previous.calls.length ? analyze(previous) : {issues:[],totals:{total:0}};
+  const now = analyze(session);
+  const known = new Set(old.issues.map(x=>x.kind+x.start));
+  const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(x.kind+x.start));
+  for (let i = Math.max(0, previous.calls.length-1); i < session.calls.length; i++) {
+    if (isSpike(session.calls,i) && (i >= previous.calls.length || !isSpike(previous.calls,i))) {
+      events.push({kind:'spike', start:i, end:i, tokens:sizeOf(session.calls[i])});
+    }
+  }
+  if (limit > 0 && old.totals.total < limit && now.totals.total >= limit) {
+    let sum = 0;
+    const end = session.calls.findIndex(call=>(sum += sizeOf(call)) >= limit);
+    events.push({kind:'budget',end,limit,tokens:now.totals.total});
+  }
+  return events.sort((a,b)=>a.end-b.end);
+}
+
 export function analyze({calls}) {
   let peak = 0, run = 0, runTokens = 0;
   const issues = [], totals = {fresh:0, cached:0, output:0, total:0};
@@ -40,11 +65,13 @@ export function pageFor(length, selected, count) {
 
 const tips = {
   en: {
+    spike: ['Usage spike', 'Check which tool output or new input made this call at least twice the recent median.'],
     peak: ['Largest call', 'Check the previous tool result and the context included in this call.'],
     wait: ['Repeated waits', 'Check for polling. If possible, wait for completion or increase the polling interval.'],
     cache: ['Cache share fell', 'Compare the model and the stable prefix. Cache expiry can also change this ratio.']
   },
   zh: {
+    spike: ['用量突增', '本次用量至少是近期中位数的两倍。检查刚加入的上下文和工具输出。'],
     peak: ['用量最高', '检查上一次工具返回的内容，以及这次请求携带的上下文。'],
     wait: ['连续等待', '检查是否在反复查询进度。可以尝试等待完成通知，或延长每次查询的间隔。'],
     cache: ['缓存占比下降', '对照模型和输入开头是否改变。缓存过期也可能影响占比。']
@@ -81,6 +108,42 @@ export function diagnosticsText(session, lang) {
     .filter(Boolean).join(' · ');
 }
 
+export function recommendations(session,lang,summary = analyze(session)) {
+  const zh = lang === 'zh', calls = session.calls, items = [];
+  const wait = summary.issues.filter(i=>i.kind === 'wait').sort((a,b)=>b.tokens-a.tokens)[0];
+  const drop = summary.issues.find(i=>i.kind === 'cache');
+  if (wait) {
+    const d = describe(wait,calls,lang);
+    const n = wait.end-wait.start+1;
+    items.push({kind:'wait',index:wait.end,text:d.span+' · '+d.detail+' · '+(zh
+      ? '连续等待 '+n+' 次。检查轮询间隔，可改为等待完成通知。'
+      : n+' consecutive waits. Increase the polling interval or wait for a completion signal.')});
+  }
+  if (drop) {
+    const d = describe(drop,calls,lang);
+    items.push({kind:'cache',index:drop.end,text:d.span+' · '+d.detail+' · '+(zh
+      ? '缓存占比下降。核对模型和前缀，把不变的说明放在前面，易变内容放在末尾。'
+      : 'Cache share fell. Check the model and move changing details after the stable instructions.')});
+  }
+  let spike = -1, highest = 0;
+  for (let i=0; i<calls.length; i++) {
+    if (calls[i].fresh > calls[highest].fresh) highest = i;
+    if ((spike < 0 || sizeOf(calls[i]) > sizeOf(calls[spike])) && isSpike(calls,i)) spike = i;
+  }
+  if (spike >= 0) {
+    const n = sizeOf(calls[spike]).toLocaleString('en-US');
+    items.push({kind:'spike',index:spike,text:'#'+(spike+1)+' · '+n+' tokens · '+(zh
+      ? '用量至少是近期中位数的两倍。检查上次工具输出，试用行号范围或只返回匹配部分。'
+      : 'At least twice the recent median. Try limiting tool output to matching lines or a smaller range.')});
+  } else if (calls[highest].fresh && !calls[highest].cacheUnknown) {
+    const n = calls[highest].fresh.toLocaleString('en-US');
+    items.push({kind:'input',index:highest,text:'#'+(highest+1)+' · '+(zh
+      ? '新增输入 '+n+' Token。核对是否重复附上整份文件，尝试只提供修改段落。'
+      : n+' new input tokens. Check for repeated full files and try supplying only the changed sections.')});
+  }
+  return items;
+}
+
 export function markdown(session, lang) {
   const {totals: t, issues} = analyze(session);
   const zh = lang === 'zh';
@@ -98,6 +161,8 @@ export function markdown(session, lang) {
     const d = describe(issue, session.calls, lang);
     lines.push('- **' + d.title + '** · ' + d.span + ' · ' + d.reference + ' · ' + d.detail, '  ' + d.tip);
   }
+  const actions = recommendations(session,lang,{issues});
+  if (actions.length) lines.push('',zh?'## 优化建议':'## Next steps','',...actions.map(x=>'- '+x.text));
   lines.push('', zh ? '按记录统计。工具关联仅供排查，费用以实际账单为准。'
     : 'Based on recorded usage. Tool associations are approximate. Check your provider for billing.', '');
   return lines.join('\n');

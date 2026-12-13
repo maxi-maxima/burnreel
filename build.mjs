@@ -6,13 +6,14 @@ const read = async path => (await readFile(new URL(path, import.meta.url), 'utf8
 const digest = (text, format) => createHash('sha256').update(text).digest(format);
 
 export async function assemble() {
-  const [html, css, parser, worker, analysis, demo, app] = await Promise.all(
-    ['index.html','style.css','parse.mjs','worker.mjs','analysis.mjs','demo.mjs','app.mjs']
+  const [html, css, parser, worker, analysis, compare, demo, app, views, watch] = await Promise.all(
+    ['index.html','style.css','parse.mjs','worker.mjs','analysis.mjs','compare.mjs','demo.mjs','app.mjs','views.mjs','watch.mjs']
       .map(file => read('src/' + file)));
   const inline = code => code.replace(/^export /gm, '');
   const workerText = inline(parser) + '\n' + worker;
   const js = ["'use strict';", 'const workerText = ' + JSON.stringify(workerText) + ';',
-    inline(analysis), inline(demo), app].join('\n');
+    inline(analysis),inline(compare.replace("import {analyze} from './analysis.mjs';",'')),
+    inline(demo),app,views,watch,'show(example());'].join('\n');
   if (/<\/script/i.test(js)) throw new Error('Unsafe inline script delimiter');
   return html.replace('%%HASH%%', digest(js, 'base64'))
     .replace('%%CSS%%', () => css).replace('%%JS%%', () => js);

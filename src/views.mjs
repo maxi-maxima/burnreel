@@ -1,0 +1,247 @@
+Object.assign(ui.en,{
+  sessionMode:'Session', compareMode:'Compare', liveMode:'Live watch',
+  compareTitle:'Compare runs', compareIntro:'Use the same task, model, settings and starting revision.',
+  tryPair:'Try example',neutral:'Use A/B labels',clearAll:'Clear all',pickRun:'Open main file',
+  replaceRun:'Replace main',childFiles:'Add child files',removeKids:'Remove children',
+  accepted:'Passed the same checks',seconds:'Measured seconds',optional:'Optional',
+  matched:'I verified the same task, settings and starting point, with comparable coverage and no overlaps.',
+  coverage:'Add only separate child sessions not counted in the main file. Up to 8 files per side. Changing views clears the data.',
+  repeatedFile:'This file is already counted. Pick a different session.',
+  fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter whole seconds from 1 to 31,536,000.',
+  noMain:'Open a main file first.',ready:'Local comparison',fileLabel:'Files',
+  swapHint:'Drop a main file here'
+});
+Object.assign(ui.zh,{
+  sessionMode:'会话分析',compareMode:'多会话对比',liveMode:'实时提醒',
+  compareTitle:'对比两次运行',compareIntro:'用同一任务、模型、设置和起始代码，比较两边的用量和耗时。',
+  tryPair:'试用示例',neutral:'使用 A/B 标签',clearAll:'全部清除',pickRun:'打开主会话',
+  replaceRun:'更换主会话',childFiles:'添加子会话',removeKids:'移除子会话',
+  accepted:'已通过相同验收',seconds:'实测秒数',optional:'选填',
+  matched:'已确认任务、设置和起点相同，统计范围一致，没有重复计入子会话。',
+  coverage:'只添加主文件尚未计入的独立子会话。每组最多 8 个文件，切换页面会清除数据。',
+  repeatedFile:'这份文件已计入，请选择另一份会话。',fileCount:'每组最多 8 个文件，含主会话。',
+  timeInvalid:'请输入 1 到 31,536,000 之间的整数秒数。',noMain:'请先打开主会话。',
+  ready:'本地对比',fileLabel:'文件数',swapHint:'或将主会话拖入此处'
+});
+
+let mode = 'session';
+const sides = ['a','b'];
+const emptyRun = () => ({sessions:[],hashes:[]});
+let runs = [emptyRun(),emptyRun()], pairDemo = false, pairError = '', importing = false, batch = 0;
+
+function setupCard(k,index) {
+  const card = node('article',undefined,'runCard');
+  const label = node('h2');
+  label.id = k+'Label';
+  const metric = node('strong');
+  metric.id = k+'Total';
+  const line = node('div',undefined,'row runHead');
+  line.append(label,metric);
+  const source = node('p',undefined,'sub runSource');
+  source.id = k+'Source';
+  card.append(line,source);
+  const controls = node('div',undefined,'runActions');
+  for (const type of ['Primary','Children']) {
+    const input = node('input');
+    input.id = k+type;
+    input.hidden = true;
+    input.type = 'file';
+    input.multiple = type === 'Children';
+    input.accept = '.jsonl';
+    const button = node('button');
+    button.id = k+type+'Button';
+    button.onclick = () => input.click();
+    const apply = list => {
+      if (list.length) loadRun(index,Array.from(list),input.multiple);
+    };
+    input.onchange = () => { apply(input.files); input.value = ''; };
+    if (!input.multiple) card.ondrop = event => {
+      event.preventDefault();
+      apply(event.dataTransfer.files);
+    };
+    controls.append(input,button);
+  }
+  const remove = node('button',undefined,'link');
+  remove.id = k+'Remove';
+  remove.dataset.t = 'removeKids';
+  remove.onclick = () => {
+    runs[index].sessions.splice(1);
+    runs[index].hashes.splice(1);
+    resetChoice(k);
+    pairError = '';
+    renderPair();
+  };
+  controls.append(remove);
+  const checks = node('div',undefined,'runChecks');
+  for (const field of ['Pass','Seconds']) {
+    const wrap = node('label'), text = node('span'), input = node('input');
+    input.id = k+field;
+    if (field === 'Pass') {
+      input.type = 'checkbox';
+      text.dataset.t = 'accepted';
+      wrap.append(input,text);
+    } else {
+      input.type = 'number';
+      input.inputMode = 'numeric';
+      input.min = '1';
+      input.max = '31536000';
+      text.dataset.t = 'seconds';
+      wrap.append(text,input);
+    }
+    input.oninput = () => {
+      if (field === 'Seconds') $(k+'Pass').checked = $('matched').checked = false;
+      renderPair();
+    };
+    checks.append(wrap);
+  }
+  card.append(controls,checks);
+  $('runCards').append(card);
+}
+
+function resetChoice(k) {
+  $(k+'Seconds').value = '';
+  $(k+'Pass').checked = $('matched').checked = false;
+}
+
+function clearPair() {
+  batch++;
+  cancel();
+  pairError = '';
+  pairDemo = importing = false;
+  runs = [emptyRun(),emptyRun()];
+  sides.forEach(resetChoice);
+  renderPair();
+}
+
+async function loadRun(index,files,children) {
+  if (importing || mode !== 'compare') return;
+  if (pairDemo) clearPair();
+  const epoch = ++batch, run = runs[index];
+  resetChoice(sides[index]);
+  if (!children) runs[index] = emptyRun();
+  pairError = '';
+  importing = true;
+  renderPair();
+  try {
+    if (children && !run.sessions.length) throw 'noMain';
+    if (!children && files.length !== 1) throw 'ONE';
+    const next = runs[index];
+    if (next.sessions.length + files.length > 8) throw 'fileCount';
+    const pending = [];
+    const seen = new Set(runs.flatMap(r=>r.hashes));
+    for (const file of files) {
+      const item = await readLocal(file,true);
+      if (epoch !== batch) return;
+      if (seen.has(item.digest)) throw 'repeatedFile';
+      seen.add(item.digest);
+      pending.push({session:measureFile(item.session),digest:item.digest});
+    }
+    for (const item of pending) {
+      next.sessions.push(item.session);
+      next.hashes.push(item.digest);
+    }
+  } catch (code) {
+    if (epoch === batch) pairError = typeof code === 'string' ? code : 'READ';
+  } finally {
+    if (epoch === batch) { importing = false; renderPair(); }
+  }
+}
+
+function pairArgs() {
+  return [...runs.map((run,i)=>({...run,pass:$(sides[i]+'Pass').checked,
+    seconds:$(sides[i]+'Seconds').value})), $('matched').checked,lang,pairDemo || $('generic').checked,pairDemo];
+}
+
+function renderPair() {
+  const names = pairLabels(pairDemo || $('generic').checked), copy = comparisonText[lang];
+  $('generic').disabled = pairDemo;
+  let badSeconds = false;
+  sides.forEach((k,i)=>{
+    const {sessions} = runs[i], loaded = sessions.length > 0;
+    $(k+'Label').textContent = names[i];
+    $(k+'Total').textContent = loaded ? fmt(summarizeRun(runs[i]).total) : '—';
+    $(k+'Source').textContent = loaded ? sessions[0].provider+' · '+t('fileLabel')+' '+sessions.length+' · '+copy.fields[0]
+      : t('swapHint');
+    $(k+'PrimaryButton').textContent = t(loaded?'replaceRun':'pickRun');
+    $(k+'ChildrenButton').textContent = t('childFiles');
+    $(k+'PrimaryButton').disabled = importing;
+    $(k+'ChildrenButton').disabled = !loaded || importing || pairDemo;
+    for (const type of ['PrimaryButton','ChildrenButton']) {
+      const button = $(k+type);
+      button.setAttribute('aria-label',names[i]+' · '+button.textContent);
+    }
+    $(k+'Remove').hidden = sessions.length < 2;
+    $(k+'Remove').disabled = importing;
+    const input = $(k+'Seconds');
+    input.placeholder = t('optional');
+    input.disabled = $(k+'Pass').disabled = !loaded || importing || pairDemo;
+    badSeconds ||= !input.validity.valid;
+  });
+  const ready = !importing && runs.every(r=>r.sessions.length);
+  $('matched').disabled = !ready || pairDemo;
+  $('compareLoading').hidden = !importing;
+  const error = badSeconds ? 'timeInvalid' : pairError;
+  $('compareError').textContent = error ? t(error) : '';
+  $('compareError').hidden = !error;
+  $('compareReport').disabled = !ready || !!error;
+  $('comparison').hidden = !ready || !!error;
+  $('pairTable').replaceChildren();
+  $('verdict').replaceChildren();
+  $('pairTip').textContent = '';
+  if (!ready || error) return;
+  const view = comparisonView(...pairArgs());
+  $('pairSource').textContent = pairDemo ? copy.synthetic : t('ready');
+  $('pairScope').textContent = copy.scope;
+  $('pairTip').hidden = !view.next;
+  $('pairTip').textContent = view.next;
+  $('verdict').append(...view.output.map(line=>node('p',line)));
+  for (const [i,row] of [['',...view.names],...view.rows].entries()) {
+    const tr = node('tr');
+    row.forEach((value,j)=>{
+      const cell = node(!i || !j ? 'th' : 'td',value);
+      if (cell.tagName === 'TH') cell.scope = i ? 'row' : 'col';
+      tr.append(cell);
+    });
+    $('pairTable').append(tr);
+  }
+}
+
+sides.forEach(setupCard);
+$('compareClear').onclick = clearPair;
+$('generic').onchange = $('matched').onchange = renderPair;
+$('compareReport').onclick = () => downloadReport('burnreel-comparison.md',compareMarkdown(...pairArgs()));
+$('compareDemo').onclick = () => {
+  clearPair();
+  pairDemo = true;
+  const a = example(), b = example();
+  a.elapsedMs = 240000;
+  b.elapsedMs = 300000;
+  b.calls = b.calls.map(c=>({...c,fresh:Math.round(c.fresh*0.7)}));
+  runs[0].sessions.push(measureFile(a));
+  runs[1].sessions.push(measureFile(b));
+  $('aPass').checked = $('bPass').checked = $('matched').checked = true;
+  renderPair();
+};
+
+function renderModes() {
+  $('singlePanel').hidden = mode === 'compare';
+  $('comparePanel').hidden = mode !== 'compare';
+  $('livePanel').hidden = mode !== 'live';
+  $('open').hidden = mode === 'live';
+  $('export').disabled = !data || (mode === 'live' && !!data.demo);
+  $('singleTitle').textContent = t(mode === 'live'?'liveMode':'heading');
+  $('singleIntro').textContent = t(mode === 'live'?'watchIntro':'intro');
+  $('results').hidden = !data || (mode === 'live' && data.demo);
+  for (const k of ['session','compare','live']) $(k+'Mode').setAttribute('aria-pressed',mode === k);
+  if (mode === 'compare') renderPair();
+  if (mode === 'live') renderWatch();
+}
+
+for (const k of ['session','compare','live']) $(k+'Mode').onclick = () => {
+  if (mode === k) return;
+  if (mode === 'live') stopWatch();
+  if (mode === 'compare') clearPair();
+  cancel();
+  mode = k;
+  show(example());
+};

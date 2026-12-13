@@ -1,6 +1,6 @@
 # BurnReel
 
-**Find the call that used the tokens.** Open a Codex or Claude Code session, inspect the largest requests and export a short Markdown report. All processing happens in the browser.
+**Which run used fewer tokens and which finished sooner?** Compare two runs of a task, watch a growing file or inspect one Codex or Claude Code session. Processing happens locally in the browser.
 
 [Try the interactive demo](https://maxi-maxima.github.io/burnreel/) · [Download the offline HTML](https://github.com/maxi-maxima/burnreel/releases/latest) · [简体中文](README.zh-CN.md)
 
@@ -19,6 +19,22 @@
 | Claude Code | `~/.claude/projects/<project>/*.jsonl` |
 
 The folders may be hidden. For a custom Codex home, look under its `sessions` directory. Limits are 64 MiB per file, 4 MiB per line and 50,000 calls per stream. For compressed files, decompress a local copy first. Some recent sessions may have no supported usage records.
+
+## Compare the same task
+
+The [paired trial card in Chinese](docs/paired-trial.md) includes a reusable task, independent acceptance tests and a three-round worksheet.
+
+1. Start each run in a fresh session at the same revision. Keep the prompt, model, reasoning effort, permissions, input files and tests the same. Run one method at a time. Record elapsed seconds from start to the same acceptance point. Alternate the order across trials to reduce warm-cache effects.
+2. Select **Compare**. Put the Aegis main session on the left and Superpowers on the right, or use A/B labels. Add only separate child sessions whose usage is absent from the parent. Up to eight files per side. Byte-identical files are rejected. Partial copies and shared history can still overlap. Switching views clears the data.
+3. Check both outputs against the same tests and quality bar. Confirm each passing result and the matching conditions. Compare total tokens, tokens excluding reads, time and wait counts separately. The lower value is compared with the larger one. A single pair measures that trial only. Repeat and compare medians across matched trials.
+
+The default clock spans the first and last usable time stamps in the main file, including breaks. Parallel child durations are never summed. Supply measured seconds on both sides when the clock is missing or inconsistent. Unconfirmed results, different providers, invalid rows, resets or counting conflicts prevent a winner. Missing calls, mixed models and omitted children may still bias totals. Labels are manual. The built-in comparison is synthetic. Reports contain fixed labels and aggregate measurements.
+
+## Live watch and next steps
+
+Select **Live watch** and choose a growing JSONL file. The first read establishes a baseline. Keep the tab open. A compatible browser checks file size and modification time about every three seconds and rereads changed files locally. A background tab can be throttled. Use **Select / refresh manually** on the same file where automatic access is unavailable. Stop and clear before changing sessions. Shrinkage, permission loss or stream changes stop tracking. No service runs after closing the page.
+
+The last six in-page alerts cover new wait runs, sharp cache drops, crossing an optional total token limit and calls of at least 4,096 tokens and twice the median of the previous three to five calls. A partially written row can temporarily appear invalid. Use the next steps to inspect the underlying lines, try one change and rerun the same tests. Alert counts are observations, not guaranteed savings.
 
 ## Reading the evidence
 
@@ -44,6 +60,7 @@ Use Node.js 22+ without installing packages. Run `npm run check` to test and bui
 python -m pip install playwright
 python -m playwright install chromium
 python tests/browser.py
+python tests/workflows.py
 ```
 
 After downloading a release, compare its SHA-256 to the digest in the same release using `Get-FileHash` on Windows or `shasum -a 256` on macOS. See [release notes](docs/release.md) and the [MIT license](LICENSE).

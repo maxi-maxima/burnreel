@@ -4,6 +4,16 @@ const MAX_CALLS = 50_000;
 const encoder = new TextEncoder();
 const isCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 10_000_000_000;
 
+function eventTime(stamp) {
+  if (typeof stamp !== 'string' ||
+      !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(stamp)) return NaN;
+  const time = Date.parse(stamp);
+  // Date.parse can silently roll an impossible date into the next month.
+  const day = stamp.slice(0,10);
+  if (!Number.isFinite(time) || new Date(day+'T00:00:00Z').toISOString().slice(0,10) !== day) return NaN;
+  return time;
+}
+
 function normalize(raw, claude = false) {
   if (!raw) return null;
   const {input_tokens: input, output_tokens: output} = raw;
@@ -162,6 +172,7 @@ export function parseLog(text) {
   if (text.length > 64 * MiB || encoder.encode(text).length > 64 * MiB) throw new Error('SIZE_LIMIT');
   const records = stream(), snapshots = stream(), claude = stream();
   let invalid = 0, line = 0, nonempty = 0;
+  let firstTime, lastTime, badClock = false, timedEnd = false;
   // Walking delimiters avoids allocating one array entry per newline in large files.
   for (let start = 0; start < text.length;) {
     const next = text.indexOf('\n', start);
@@ -176,6 +187,14 @@ export function parseLog(text) {
     nonempty++;
     let row;
     try { row = JSON.parse(raw.trim()); } catch { invalid++; continue; }
+    timedEnd = row?.timestamp != null;
+    if (!timedEnd && nonempty === 1) badClock = true;
+    if (timedEnd && !badClock) {
+      const time = eventTime(row.timestamp);
+      if (!Number.isFinite(time) || time < lastTime) badClock = true;
+      firstTime ??= time;
+      lastTime = time;
+    }
     const p = row?.payload;
     if (row?.type === 'assistant') {
       readClaude(claude, row, line);
@@ -198,6 +217,7 @@ export function parseLog(text) {
   return {
     provider: chosen === claude ? 'Claude Code' : 'Codex',
     source: chosen === claude ? 'messages' : chosen === records ? 'records' : 'snapshots',
+    elapsedMs: timedEnd && !badClock && lastTime > firstTime ? lastTime - firstTime : null,
     calls,
     diagnostics: {
       invalid: invalid + chosen.invalid + (chosen === snapshots ? records.invalid : 0),
