@@ -1,17 +1,15 @@
-## BurnReel 0.6.0
+## BurnReel 0.6.1
 
-Download **burnreel-0.6.0.html**, verify it against **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.6.1.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Record package compatibility and dependency checks for each first delivery.
-- See which builds could ship immediately and which passed after rework. Pairs with a blocked release count only toward quality.
-- Export per-round results, release rates and ties. Only reviewed pairs contribute to release statistics.
+- Changing line endings could make a copy of a session count twice and reverse the result. Compare now rejects copies that differ only in line endings, a UTF-8 BOM, blank lines or whitespace around each line.
+- This check covers child files, both sides and recorded rounds. A rejected import leaves the previous measurements intact. Check partial overlaps manually.
 
 ### 中文
 
-1. 在“记录交付质量”里勾选“记录发布检查”，分别填写双方首版发布兼容性和模块依赖结果。
-2. 区分首版可直接发布和返工后才通过的交付。任一方最终不可发布时，该轮只比较质量。
-3. 离线导出逐轮结果、可发布比例和直发胜负。跳过发布检查的轮次不进入发布统计。
+1. 修复同一份会话换行格式改变后可能重复计入、导致胜负判反的问题。仅换行格式、UTF-8 BOM、空行或行首尾空白不同的副本都会被拦截。
+2. 去重覆盖子会话、左右两组和已记录轮次。重复导入被拒绝后，原有数据仍会保留。只重叠部分记录的文件仍需手动核对。
 
-下载 **burnreel-0.6.0.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.6.1.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
 [Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)

@@ -168,7 +168,7 @@ function readClaude(group, row, line) {
   add(group, counts, line, key);
 }
 
-export function parseLog(text) {
+export function parseLog(text, onLine) {
   if (text.length > 64 * MiB || encoder.encode(text).length > 64 * MiB) throw new Error('SIZE_LIMIT');
   const records = stream(), snapshots = stream(), claude = stream();
   let invalid = 0, line = 0, nonempty = 0;
@@ -183,10 +183,12 @@ export function parseLog(text) {
     if (raw.length > 4 * MiB || (raw.length > MiB && encoder.encode(raw).length > 4 * MiB)) {
       throw new Error('LINE_LIMIT');
     }
-    if (!raw.trim()) continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    onLine?.(trimmed);
     nonempty++;
     let row;
-    try { row = JSON.parse(raw.trim()); } catch { invalid++; continue; }
+    try { row = JSON.parse(trimmed); } catch { invalid++; continue; }
     timedEnd = row?.timestamp != null;
     if (!timedEnd && nonempty === 1) badClock = true;
     if (timedEnd && !badClock) {

@@ -107,6 +107,44 @@ def compare(count):
     print(f'PASS comparison {count} calls per side in {elapsed:.3f}s')
 
 
+def duplicate_copies():
+    page.locator('#compareClear').click()
+    first, second = record(1, 40), record(2, 60)
+    original = first+'\n'+second
+    put('aPrimary', original)
+    expect(page.locator('#aTotal')).to_have_text('100')
+    put('bPrimary', record(3, 150))
+    expect(page.locator('#bTotal')).to_have_text('150')
+    for key in ['aPass', 'bPass', 'matched']:
+        page.locator('#'+key).check()
+    expect(page.locator('#verdict')).to_contain_text('Aegis used 50 fewer')
+    windows = first+'\r\n'+second
+    padded = '\ufeff \t'+first+'  \n \n\t'+second+'\n'
+    for target, files in [('aChildren', [windows]), ('bPrimary', [original+'\n']),
+                          ('bChildren', [record(4, 30), padded])]:
+        put(target, *files)
+        expect(page.locator('#compareError')).to_contain_text('already counted')
+        expect(page.locator('#aTotal')).to_have_text('100')
+        expect(page.locator('#bTotal')).to_have_text('150')
+        expect(page.locator('#saveRound')).to_be_disabled()
+        expect(page.locator('#compareReport')).to_be_disabled()
+        page.locator('#keepPair').click()
+        expect(page.locator('#verdict')).to_contain_text('Aegis used 50 fewer')
+    page.locator('#saveRound').click()
+    page.locator('#lang').click()
+    put('bPrimary', padded)
+    expect(page.locator('#compareError')).to_contain_text('已计入')
+    assert 'PRIVATE' not in page.content()
+    assert '100' in download('seriesReport')
+    page.locator('#lang').click()
+    # Matching token counts alone do not identify a duplicate.
+    put('bPrimary', record(5, 40)+'\n'+record(6, 60))
+    expect(page.locator('#bTotal')).to_have_text('100')
+    expect(page.locator('#compareError')).to_be_hidden()
+    page.locator('#compareClear').click()
+    print('PASS duplicate copies across child imports, sides and rounds, recovery and distinct sessions')
+
+
 def watch():
     if args.url.startswith('file:'):
         # Chromium disables private filesystem fixtures on file URLs. Serve the
@@ -160,6 +198,16 @@ def watch():
     page.locator('#sessionMode').click()
     page.locator('#liveMode').click()
     expect(page.locator('#watchStart')).to_be_disabled()
+    manual(record(0))
+    expect(page.locator('#total')).to_have_text('150')
+    # Live tracking requires byte-for-byte continuity even for equivalent records.
+    manual(' '+record(0))
+    expect(page.locator('#watchState')).to_contain_text('earlier content changed')
+    manual(record(0)+'\r\n')
+    expect(page.locator('#total')).to_have_text('150')
+    manual(record(0)+'\r\n'+record(1))
+    expect(page.locator('#total')).to_have_text('300')
+    page.locator('#watchStop').click()
     manual(record(0))
     expect(page.locator('#total')).to_have_text('150')
     manual(growth)
@@ -216,6 +264,7 @@ with sync_playwright() as p:
     if args.case in (None, 'compare'):
         compare(1)
         compare(10000)
+        duplicate_copies()
     if args.case in (None, 'watch'):
         watch()
     if args.case in (None, 'advice'):

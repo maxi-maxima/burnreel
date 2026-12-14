@@ -82,6 +82,19 @@ test('bad rows are reported, valid lines survive with true line numbers', () => 
   assert.equal(s.diagnostics.invalid,4);
 });
 
+test('comparison uses every nonblank line in order without changing source line numbers', () => {
+  const first = JSON.stringify(record('a  文',usage(40,10,5)));
+  const second = JSON.stringify(record('b',usage(60,0,3)));
+  const text = '\ufeff\t'+first+'  \r\n \n{bad}\r\n'+second+'\n';
+  const lines = [];
+  const session = parseLog(text,line=>lines.push(line));
+  assert.deepEqual(lines,[first,'{bad}',second]);
+  assert.deepEqual(session,parseLog(text));
+  assert.deepEqual(session.calls.map(c=>c.line),[1,4]);
+  assert.equal(session.diagnostics.invalid,1);
+  assert.doesNotMatch(JSON.stringify(session),/文|bad/);
+});
+
 test('unsupported, mixed and overly long input fails safely', () => {
   assert.throws(()=>parseLog('  \n'),/EMPTY/);
   assert.throws(()=>parseLog('PRIVATE'),/UNSUPPORTED/);

@@ -17,13 +17,21 @@ self.onmessage = async ({data}) => {
       self.postMessage({error:'changedFile'});
       return;
     }
-    const digest = data.compare || data.live ? await hash(buffer) : null;
+    // Compare the nonblank lines the parser sees, including malformed ones.
+    // Removing padding and joining with LF always fits in the decoded file's original buffer.
+    const comparison = data.compare ? new Uint8Array(buffer) : null;
+    let used = 0;
+    function appendLine(line) {
+      if (used) comparison[used++] = 10;
+      used += encoder.encodeInto(line,comparison.subarray(used)).written;
+    }
     let session;
-    try { session = parseLog(content); }
+    try { session = parseLog(content, comparison ? appendLine : undefined); }
     catch (error) {
       if (!data.live || !['EMPTY','UNSUPPORTED'].includes(error.message)) throw error;
       session = null;
     }
+    const digest = comparison ? await hash(comparison.subarray(0,used)) : data.live ? await hash(buffer) : null;
     self.postMessage({session,digest});
   } catch (error) {
     const allowed = ['EMPTY','UNSUPPORTED','MIXED','SIZE_LIMIT','CALL_LIMIT','LINE_LIMIT','UTF8'];
