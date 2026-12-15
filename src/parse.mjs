@@ -57,8 +57,13 @@ function add(group, counts, line, key) {
     return;
   }
   if (counts.fresh + counts.cached + counts.output === 0) return;
-  if (key && group.seen.has(key)) {
+  const previous = key && group.seen.get(key);
+  if (previous) {
     group.duplicates++;
+    // Keep the first call, but don't infer a cache drop from disputed input counts.
+    const inputChanged = counts.fresh !== previous.fresh || counts.cached !== previous.cached;
+    if (inputChanged || counts.output !== previous.output) group.conflicts++;
+    if (inputChanged) previous.cacheUnknown = true;
     return;
   }
   if (group.calls.length >= MAX_CALLS) throw new Error('CALL_LIMIT');

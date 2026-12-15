@@ -1,6 +1,6 @@
 {
   "name": "burnreel",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Inspect Codex and Claude Code token usage offline",
   "license": "MIT",
   "private": true,

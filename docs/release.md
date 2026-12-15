@@ -1,15 +1,15 @@
-## BurnReel 0.6.1
+## BurnReel 0.6.2
 
-Download **burnreel-0.6.1.html**, verify it against **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.6.2.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Changing line endings could make a copy of a session count twice and reverse the result. Compare now rejects copies that differ only in line endings, a UTF-8 BOM, blank lines or whitespace around each line.
-- This check covers child files, both sides and recorded rounds. A rejected import leaves the previous measurements intact. Check partial overlaps manually.
+- When the same Codex response ID had different usage counts in one file, changing the row order could reverse the winner. BurnReel now flags the conflict and blocks both the verdict and recording the round. The first valid, nonzero count stays visible for inspection.
+- Disputed input or cache read counts no longer trigger cache drop findings. Identical replays still count once and allow comparisons.
 
 ### 中文
 
-1. 修复同一份会话换行格式改变后可能重复计入、导致胜负判反的问题。仅换行格式、UTF-8 BOM、空行或行首尾空白不同的副本都会被拦截。
-2. 去重覆盖子会话、左右两组和已记录轮次。重复导入被拒绝后，原有数据仍会保留。只重叠部分记录的文件仍需手动核对。
+1. 修复同一文件内同一个 Codex 响应 ID 的用量前后不一致时，调换行序就可能判出相反赢家的问题。现在会提示计数冲突，保留首条有效的非零用量供核对，暂不判胜，也不能记录本轮。
+2. 输入或缓存读取有争议的调用不再触发缓存占比下降提示。用量完全相同的重复记录仍只计一次，可以正常比较。
 
-下载 **burnreel-0.6.1.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.6.2.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
 [Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)

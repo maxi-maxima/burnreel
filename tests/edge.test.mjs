@@ -9,10 +9,36 @@ const cached = (input, output, reads) => ({...u(input,output), cached_input_toke
 const zero = u(0,0);
 const snap = (total_token_usage, last_token_usage) => ({type:'event_msg',
   payload:{type:'token_count',info:{total_token_usage,last_token_usage}}});
-const raw = id => ({type:'token_usage_record',payload:{response_id:id, usage:u(10)}});
+const raw = (id, usage = u(10)) => ({type:'token_usage_record',payload:{response_id:id, usage}});
 const fragment = (id, name, usage) => ({type:'assistant', requestId:'x', message:{id,usage,
   content:name ? [{type:'tool_use',name}] : []}});
 const ids = ['a','b','c'];
+
+test('Codex replays report conflicting counters without replacing or recounting the first response', () => {
+  const first = raw('PRIVATE',cached(90,10,30));
+  for (const other of [cached(190,10,30), cached(90,11,30), cached(89,11,30), cached(90,10,31)]) {
+    const s = read(first,raw('b'),raw('PRIVATE',other),first);
+    assert.deepEqual(s.calls.map(c=>[c.line,c.fresh,c.cached,c.output]),[[1,60,30,10],[2,10,0,1]]);
+    assert.equal(s.diagnostics.duplicates,2);
+    assert.equal(s.diagnostics.conflicts,1);
+    assert.match(markdown(s,'en'),/Counter conflicts × 1/);
+    assert.match(markdown(s,'zh'),/计数冲突 × 1/);
+    assert.doesNotMatch(JSON.stringify(s)+markdown(s,'en'),/PRIVATE/);
+  }
+  const same = read(raw('a',zero),raw('a'),raw('a',cached(10,1,0)),raw('a',zero),raw('b'));
+  assert.equal(same.calls.length,2);
+  assert.equal(same.diagnostics.duplicates,1);
+  assert.equal(same.diagnostics.conflicts,0);
+});
+
+test('disputed Codex inputs cannot establish a cache drop, but output-only changes do not affect it', () => {
+  const high = raw('a',cached(5000,10,4500)), low = raw('b',cached(5000,10,0));
+  const hasDrop = replay => analyze(read(high,low,replay)).issues.some(i=>i.kind==='cache');
+  assert.equal(hasDrop(raw('a',cached(9000,10,4500))),false);
+  assert.equal(hasDrop(raw('b',cached(5000,10,4500))),false);
+  assert.equal(hasDrop(raw('b',cached(5000,11,0))),true);
+  assert.equal(hasDrop(high),true);
+});
 
 test('Claude tools preceding or following usage survive blank and zero fragments', () => {
   const s = read(...ids.flatMap(id => [fragment(id,'Wait'), fragment(id,null,u(10,0)), fragment(id,null,zero)]));

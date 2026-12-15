@@ -145,6 +145,28 @@ def duplicate_copies():
     print('PASS duplicate copies across child imports, sides and rounds, recovery and distinct sessions')
 
 
+def conflicting_responses():
+    for first, replay in [(100, 200), (200, 100), (100, 100)]:
+        page.locator('#compareClear').click()
+        put('aPrimary', record(1, first)+'\n'+record(1, replay))
+        expect(page.locator('#aTotal')).to_have_text(str(first))
+        put('bPrimary', record(2, 150))
+        expect(page.locator('#bTotal')).to_have_text('150')
+        for key in ['aPass', 'bPass', 'matched']:
+            page.locator('#'+key).check()
+        if first == replay:
+            expect(page.locator('#verdict')).to_contain_text('Aegis used 50 fewer')
+            expect(page.locator('#saveRound')).to_be_enabled()
+            continue
+        expect(page.locator('#saveRound')).to_be_disabled()
+        for warning in ['conflicts', '冲突']:
+            expect(page.locator('#verdict')).to_contain_text(warning)
+            assert warning in download('compareReport')
+            page.locator('#lang').click()
+    page.locator('#compareClear').click()
+    print('PASS conflicting replays block verdicts and rounds in either order, identical replays still compare')
+
+
 def watch():
     if args.url.startswith('file:'):
         # Chromium disables private filesystem fixtures on file URLs. Serve the
@@ -265,6 +287,7 @@ with sync_playwright() as p:
         compare(1)
         compare(10000)
         duplicate_copies()
+        conflicting_responses()
     if args.case in (None, 'watch'):
         watch()
     if args.case in (None, 'advice'):
