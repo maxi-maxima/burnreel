@@ -84,8 +84,7 @@ async function updateObserved(file,epoch) {
   }
   const threshold = $('budget');
   const baseline = hadBaseline && !last ? {...session,calls:[]} : last;
-  const signals = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0);
-  alarms = alarms.concat(signals).slice(-6);
+  alarms = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0,alarms);
   watchState = pickerActive ? 'watching' : 'manualReady';
   show(session);
 }

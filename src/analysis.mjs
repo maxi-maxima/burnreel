@@ -8,23 +8,36 @@ function isSpike(calls,i) {
   return sizeOf(calls[i]) >= recent[Math.floor((recent.length-1)/2)] + recent[Math.floor(recent.length/2)];
 }
 
-export function watchSignals(previous,session,limit) {
+export function watchSignals(previous,session,limit,visible = []) {
   if (!previous || previous.source !== session.source || previous.provider !== session.provider) return [];
   const old = previous.calls.length ? analyze(previous) : {issues:[],totals:{total:0}};
   const now = analyze(session);
+  function budget(threshold) {
+    if (now.totals.total < threshold) return;
+    let sum = 0;
+    const end = session.calls.findIndex(call=>(sum += sizeOf(call)) >= threshold);
+    return {kind:'budget',end,limit:threshold,tokens:now.totals.total};
+  }
+  function spike(i) {
+    if (i < session.calls.length && isSpike(session.calls,i)) {
+      return {kind:'spike',start:i,end:i,tokens:sizeOf(session.calls[i])};
+    }
+  }
+  // Appended rows can revise earlier calls. Recheck only alerts that were on screen.
+  const kept = visible.map(alert=>{
+    if (alert.kind === 'budget') return budget(alert.limit);
+    if (alert.kind === 'spike') return spike(alert.start);
+    return now.issues.find(x=>x.kind === alert.kind && x.start === alert.start);
+  }).filter(Boolean);
   const known = new Set(old.issues.map(x=>x.kind+x.start));
   const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(x.kind+x.start));
   for (let i = Math.max(0, previous.calls.length-1); i < session.calls.length; i++) {
-    if (isSpike(session.calls,i) && (i >= previous.calls.length || !isSpike(previous.calls,i))) {
-      events.push({kind:'spike', start:i, end:i, tokens:sizeOf(session.calls[i])});
-    }
+    const event = spike(i);
+    if (event && (i >= previous.calls.length || !isSpike(previous.calls,i))) events.push(event);
   }
-  if (limit > 0 && old.totals.total < limit && now.totals.total >= limit) {
-    let sum = 0;
-    const end = session.calls.findIndex(call=>(sum += sizeOf(call)) >= limit);
-    events.push({kind:'budget',end,limit,tokens:now.totals.total});
-  }
-  return events.sort((a,b)=>a.end-b.end);
+  const crossing = limit > 0 && old.totals.total < limit && budget(limit);
+  if (crossing) events.push(crossing);
+  return kept.concat(events.sort((a,b)=>a.end-b.end)).slice(-6);
 }
 
 export function analyze({calls}) {

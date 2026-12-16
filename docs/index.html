@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kpAlBUxEiT/EgcqLI20aAMj5v8AFR1hTk4k+sutMZJA='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LGRdAnmqUBIgWbMwEKDEe18qfuE0VnWuM08bxoCA/o8='; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; img-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23152320'/%3E%3Cpath d='M7 29l5-15h5l-5 15zm8 0l7-21h5l-7 21zm8 0l4-12h5l-4 12z' fill='%23c7f76f'/%3E%3C/svg%3E">
 <title>BurnReel | Token inspector for Codex and Claude Code</title>
@@ -463,23 +463,36 @@ function isSpike(calls,i) {
   return sizeOf(calls[i]) >= recent[Math.floor((recent.length-1)/2)] + recent[Math.floor(recent.length/2)];
 }
 
-function watchSignals(previous,session,limit) {
+function watchSignals(previous,session,limit,visible = []) {
   if (!previous || previous.source !== session.source || previous.provider !== session.provider) return [];
   const old = previous.calls.length ? analyze(previous) : {issues:[],totals:{total:0}};
   const now = analyze(session);
+  function budget(threshold) {
+    if (now.totals.total < threshold) return;
+    let sum = 0;
+    const end = session.calls.findIndex(call=>(sum += sizeOf(call)) >= threshold);
+    return {kind:'budget',end,limit:threshold,tokens:now.totals.total};
+  }
+  function spike(i) {
+    if (i < session.calls.length && isSpike(session.calls,i)) {
+      return {kind:'spike',start:i,end:i,tokens:sizeOf(session.calls[i])};
+    }
+  }
+  // Appended rows can revise earlier calls. Recheck only alerts that were on screen.
+  const kept = visible.map(alert=>{
+    if (alert.kind === 'budget') return budget(alert.limit);
+    if (alert.kind === 'spike') return spike(alert.start);
+    return now.issues.find(x=>x.kind === alert.kind && x.start === alert.start);
+  }).filter(Boolean);
   const known = new Set(old.issues.map(x=>x.kind+x.start));
   const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(x.kind+x.start));
   for (let i = Math.max(0, previous.calls.length-1); i < session.calls.length; i++) {
-    if (isSpike(session.calls,i) && (i >= previous.calls.length || !isSpike(previous.calls,i))) {
-      events.push({kind:'spike', start:i, end:i, tokens:sizeOf(session.calls[i])});
-    }
+    const event = spike(i);
+    if (event && (i >= previous.calls.length || !isSpike(previous.calls,i))) events.push(event);
   }
-  if (limit > 0 && old.totals.total < limit && now.totals.total >= limit) {
-    let sum = 0;
-    const end = session.calls.findIndex(call=>(sum += sizeOf(call)) >= limit);
-    events.push({kind:'budget',end,limit,tokens:now.totals.total});
-  }
-  return events.sort((a,b)=>a.end-b.end);
+  const crossing = limit > 0 && old.totals.total < limit && budget(limit);
+  if (crossing) events.push(crossing);
+  return kept.concat(events.sort((a,b)=>a.end-b.end)).slice(-6);
 }
 
 function analyze({calls}) {
@@ -1858,8 +1871,7 @@ async function updateObserved(file,epoch) {
   }
   const threshold = $('budget');
   const baseline = hadBaseline && !last ? {...session,calls:[]} : last;
-  const signals = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0);
-  alarms = alarms.concat(signals).slice(-6);
+  alarms = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0,alarms);
   watchState = pickerActive ? 'watching' : 'manualReady';
   show(session);
 }

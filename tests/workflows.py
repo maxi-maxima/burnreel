@@ -11,9 +11,9 @@ parser.add_argument('--url', default=(Path(__file__).resolve().parents[1] / 'dis
 args = parser.parse_args()
 
 
-def record(i, n=150, label='PRIVATE', wait=False):
+def record(i, n=150, label='PRIVATE', wait=False, cached=10):
     row = dict(type='token_usage_record', payload=dict(response_id=label+str(i),
-               usage=dict(input_tokens=n-10, cached_input_tokens=10, output_tokens=10)))
+               usage=dict(input_tokens=n-10, cached_input_tokens=cached, output_tokens=10)))
     tool = dict(type='response_item', payload=dict(type='function_call', name='wait_agent'))
     return (json.dumps(tool)+'\n' if wait else '') + json.dumps(row)
 
@@ -260,6 +260,55 @@ def watch():
     print('PASS watch, append, partial record, cancellation, manual refresh')
 
 
+def watch_revisions():
+    alarms = page.locator('#alarms')
+    page.locator('#budget').fill('9000')
+    first = record(0, 5010, cached=4000)
+    manual(first)
+    expect(page.locator('#total')).to_have_text('5,010')
+    pair = first+'\n'+record(1, 5010, cached=500)
+    manual(pair)
+    expect(alarms).to_contain_text('80% → 10%')
+    manual(pair+'\n'+record(0, 5010, cached=2000))
+    expect(page.locator('#warnings')).to_contain_text('Counter conflicts')
+    expect(alarms).not_to_contain_text('Cache share fell')
+    expect(alarms).to_contain_text('9,000')
+    assert 'Cache share fell' not in download('export')
+    page.locator('#lang').click()
+    expect(alarms).not_to_contain_text('缓存占比下降')
+    expect(alarms).to_contain_text('达到提醒值')
+    check_fit()
+    page.locator('#lang').click()
+    page.locator('#watchStop').click()
+
+    def fragment(i, n=100, tool='Wait'):
+        return json.dumps(dict(type='assistant', message=dict(id=f'PRIVATE{i}',
+            content=[dict(type='tool_use', name=tool)], usage=dict(input_tokens=n, output_tokens=1))))
+
+    manual(fragment(1))
+    expect(page.locator('#total')).to_have_text('101')
+    rows = [fragment(i) for i in range(1, 4)]
+    manual('\n'.join(rows))
+    expect(alarms).to_contain_text('#1-3')
+    rows.append(fragment(4, 10000))
+    manual('\n'.join(rows))
+    expect(alarms).to_contain_text('#1-4 · 10,304 tokens')
+    expect(alarms).to_contain_text('Usage spike')
+    alarms.get_by_text('Repeated waits').click()
+    expect(page.locator('#number')).to_have_text('#4')
+    rows.append(fragment(2, tool='Read'))
+    manual('\n'.join(rows))
+    expect(alarms).not_to_contain_text('Repeated waits')
+    expect(alarms).to_contain_text('Usage spike')
+    rows.append(fragment(4))
+    manual('\n'.join(rows))
+    expect(page.locator('#total')).to_have_text('404')
+    expect(alarms).to_be_hidden()
+    assert 'PRIVATE' not in page.content()
+    page.locator('#watchStop').click()
+    print('PASS live revisions: cache conflict, growing waits, mixed tools, spike and limit retraction')
+
+
 def advice():
     page.locator('#sessionMode').click()
     put('file','\n'.join(record(i,wait=True) for i in range(3)))
@@ -290,6 +339,7 @@ with sync_playwright() as p:
         conflicting_responses()
     if args.case in (None, 'watch'):
         watch()
+        watch_revisions()
     if args.case in (None, 'advice'):
         advice()
     assert not errors and not requests, (errors, requests)

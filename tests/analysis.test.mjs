@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyze, markdown, pageFor} from '../src/analysis.mjs';
+import {analyze, markdown, pageFor, watchSignals} from '../src/analysis.mjs';
 
 const make = (...rows) => ({
   provider: 'PRIVATE', filename: 'PRIVATE.jsonl', source: 'records',
@@ -24,6 +24,51 @@ test('compare similar large inputs with a drop across both thresholds', () => {
     ['edit',0,18000], ['model',4096,0]));
   assert.deepEqual(a.issues.filter(i => i.kind === 'cache'),
     [{kind:'cache', start:0, end:1, tokens:8193}]);
+});
+
+test('late conflicts retract only the affected live cache drop', () => {
+  const high = ['model',1000,4000,0], low = ['model',4500,500,0];
+  const session = make(high,low,high,low);
+  const alerts = watchSignals(make(high),session,9000);
+  assert.deepEqual(alerts.map(a=>a.kind),['cache','budget','cache']);
+  for (const index of [0,1]) {
+    const revised = make(high,low,high,low);
+    revised.calls[index].cacheUnknown = true;
+    assert.deepEqual(watchSignals(session,revised,9000,alerts),alerts.slice(1));
+  }
+  assert.deepEqual(watchSignals(session,session,9000,alerts),alerts);
+});
+
+test('late fragments refresh live ranges and counts, then retract unsupported alerts', () => {
+  const wait = ['wait',100,0,0], large = ['wait',10000,0,0];
+  const three = make(wait,wait,wait);
+  const first = watchSignals(make(wait),three,9000);
+  const four = make(wait,wait,wait,large);
+  const alerts = watchSignals(three,four,9000,first);
+  assert.deepEqual(alerts, [
+    {kind:'wait',start:0,end:3,tokens:10300},
+    {kind:'spike',start:3,end:3,tokens:10000},
+    {kind:'budget',end:3,limit:9000,tokens:10300}
+  ]);
+  const revised = make(wait,['mixed',100,0,0],wait,['wait',9500,0,0]);
+  const kept = watchSignals(four,revised,12000,alerts);
+  assert.deepEqual(kept, [
+    {kind:'spike',start:3,end:3,tokens:9500},
+    {kind:'budget',end:3,limit:9000,tokens:9800}
+  ]);
+  const corrected = make(wait,['mixed',100,0,0],wait,wait);
+  assert.deepEqual(watchSignals(revised,corrected,12000,kept),[]);
+  assert.deepEqual(watchSignals(corrected,revised,9000,[]),kept);
+});
+
+test('refreshing the six latest alerts never brings back baseline or evicted findings', () => {
+  const drops = n => make(...Array(n).fill([['model',1000,4000,0],['model',4500,500,0]]).flat());
+  const session = drops(9);
+  const visible = watchSignals(drops(1),session,0);
+  assert.deepEqual(visible.map(a=>a.start),[6,8,10,12,14,16]);
+  const revised = drops(9);
+  revised.calls[16].cacheUnknown = true;
+  assert.deepEqual(watchSignals(session,revised,0,visible),visible.slice(0,-1));
 });
 
 test('pages snap to selection and stop at the end', () => {
