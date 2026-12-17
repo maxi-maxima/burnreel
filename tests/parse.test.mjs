@@ -95,6 +95,21 @@ test('comparison uses every nonblank line in order without changing source line 
   assert.doesNotMatch(JSON.stringify(session),/文|bad/);
 });
 
+test('only counted, identified usage can establish a shared opening in Compare', () => {
+  const u = usage(40,10,5);
+  const cases = [
+    [snapshot(u),record('',u),record('  ',u),record('zero',usage(0,0,0)),record('bad',{}),record('r',u)],
+    [claude('',1),claude('  ',1),{type:'assistant',message:{id:'m',content:[{type:'tool_use',name:'Wait'}]}},claude('m',1)]
+  ];
+  for (const rows of cases) {
+    const text = 'malformed\n'+log(...rows);
+    const marks = [];
+    const session = parseLog(text,(line,identified)=>marks.push(identified));
+    assert.deepEqual(marks,[...rows.map(()=>false),true]);
+    assert.deepEqual(session,parseLog(text));
+  }
+});
+
 test('unsupported, mixed and overly long input fails safely', () => {
   assert.throws(()=>parseLog('  \n'),/EMPTY/);
   assert.throws(()=>parseLog('PRIVATE'),/UNSUPPORTED/);

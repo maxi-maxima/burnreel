@@ -28,7 +28,9 @@ The [paired trial card in Chinese](docs/paired-trial.md) includes a reusable tas
 2. Select **Compare**. Put the Aegis main session on the left and Superpowers on the right, or use A/B labels. Add only separate child sessions whose usage is absent from the parent. Up to eight files per side. Switching views clears the data.
 3. Check both outputs against the same tests and quality bar. If you have review results, select **Add quality checks** and fill in both sides first. Confirm final acceptance and matching conditions. Compare total tokens, tokens excluding reads, time and wait counts separately. Percentages use the larger value as the baseline.
 
-Compare rejects duplicate files across both sides and recorded rounds. It compares the lines in order, ignoring a UTF-8 BOM, line endings, blank lines and surrounding whitespace on each line. Check for partial copies, shared history and changes inside a line yourself.
+Compare checks both sides and recorded rounds for duplicate files. If you have two copies of a growing session, keep only the more complete one. Use **Replace main** to update the main file.
+
+BurnReel treats two files as overlapping if they match from the start through the first counted call with a Codex response ID or Claude Code message ID. Without such a call it checks the entire file. Both checks ignore a UTF-8 BOM, line endings, blank lines and surrounding whitespace on each line. Check other overlaps manually, including files that share only a middle section or have edited opening lines.
 
 The default clock spans the first and last usable time stamps in the main file, including breaks. Parallel child durations are never summed. Supply measured seconds on both sides when the clock is missing or inconsistent. Unconfirmed results, different providers, invalid rows, resets or counting conflicts prevent a winner. Missing calls, mixed models and omitted children may still bias totals. Labels are manual. The built-in comparison is synthetic. Reports contain fixed labels and aggregate measurements.
 

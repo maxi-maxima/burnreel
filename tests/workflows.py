@@ -145,6 +145,69 @@ def duplicate_copies():
     print('PASS duplicate copies across child imports, sides and rounds, recovery and distinct sessions')
 
 
+def growing_copies():
+    page.set_viewport_size({'width':320,'height':800})
+    header = '{"type":"session_meta","payload":{"id":"PRIVATE"}}'
+    short = header+'\n'+record(1, 100)
+    long = '\ufeff'+short.replace('\n','\r\n \r\n')+' \r\n'+record(2, 20)
+    put('aPrimary', long)
+    expect(page.locator('#aTotal')).to_have_text('120')
+    put('bPrimary', record(3, 150))
+    expect(page.locator('#bTotal')).to_have_text('150')
+    for key in ['aPass', 'bPass', 'matched']:
+        page.locator('#'+key).check()
+    for key, files in [('aChildren', [short]), ('bPrimary', [short]),
+                       ('bChildren', [record(4, 30), record(4, 30)+'\n'+record(5)])]:
+        put(key, *files)
+        expect(page.locator('#compareError')).to_contain_text('already counted')
+        expect(page.locator('#aTotal')).to_have_text('120')
+        expect(page.locator('#bTotal')).to_have_text('150')
+        expect(page.locator('#compareReport')).to_be_disabled()
+        expect(page.locator('#saveRound')).to_be_disabled()
+        check_fit()
+        page.locator('#keepPair').press('Enter')
+        expect(page.locator('#matched')).to_be_focused()
+        expect(page.locator('#verdict')).to_contain_text('Aegis used 30 fewer')
+    page.locator('#saveRound').click()
+    page.locator('#lang').click()
+    put('aPrimary', long+'\n'+record(6))
+    expect(page.locator('#compareError')).to_contain_text('已计入')
+    check_fit()
+    page.locator('#lang').click()
+    page.locator('#roundRows button').click()
+    put('aPrimary', short)
+    expect(page.locator('#aTotal')).to_have_text('100')
+    # Replacing a main file drops the old measurement and may use its newer copy.
+    put('aPrimary', long)
+    expect(page.locator('#aTotal')).to_have_text('120')
+    put('bPrimary', header+'\n'+record(7, 100))
+    expect(page.locator('#bTotal')).to_have_text('100')
+    page.locator('#compareClear').click()
+
+    # Unidentified counts alone cannot establish a shared call.
+    anonymous = json.dumps(dict(type='token_usage_record',payload=dict(
+        usage=dict(input_tokens=50,output_tokens=0))))
+    put('aPrimary', anonymous)
+    expect(page.locator('#aTotal')).to_have_text('50')
+    put('bPrimary', anonymous+'\n'+anonymous)
+    expect(page.locator('#bTotal')).to_have_text('100')
+    put('aChildren', anonymous+'\r\n')
+    expect(page.locator('#compareError')).to_contain_text('already counted')
+    page.locator('#compareClear').click()
+
+    def fragment(output):
+        return json.dumps(dict(type='assistant', requestId='PRIVATE-r', message=dict(
+            id='PRIVATE-m', usage=dict(input_tokens=90,output_tokens=output))))
+
+    put('aPrimary', fragment(10))
+    expect(page.locator('#aTotal')).to_have_text('100')
+    put('bPrimary', fragment(10)+'\n'+fragment(30))
+    expect(page.locator('#compareError')).to_contain_text('already counted')
+    assert 'PRIVATE' not in page.content()
+    page.locator('#compareClear').click()
+    print('PASS growing copies, split replies, batch rejection, keyboard recovery and replacement')
+
+
 def conflicting_responses():
     for first, replay in [(100, 200), (200, 100), (100, 100)]:
         page.locator('#compareClear').click()
@@ -336,6 +399,7 @@ with sync_playwright() as p:
         compare(1)
         compare(10000)
         duplicate_copies()
+        growing_copies()
         conflicting_responses()
     if args.case in (None, 'watch'):
         watch()

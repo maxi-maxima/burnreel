@@ -19,7 +19,7 @@ Object.assign(ui.en,{
   accepted:'Passed the same checks',seconds:'Measured seconds',optional:'Optional',
   matched:'I verified the same task, settings and starting point, with comparable coverage and no overlaps.',
   coverage:'Add only separate child sessions not counted in the main file. Up to 8 files per side. Changing views clears the data.',
-  repeatedFile:'This file is already counted. Pick a different session.',
+  repeatedFile:'This file includes usage already counted. Choose a separate session.',
   fileCount:'Up to 8 files per run, including the main file.', timeInvalid:'Enter 0.001 to 31,536,000 seconds, up to three decimal places.',
   noMain:'Open a main file first.',ready:'Local comparison',fileLabel:'Files',
   swapHint:'Drop a main file here'
@@ -45,7 +45,7 @@ Object.assign(ui.zh,{
   accepted:'已通过相同验收',seconds:'实测秒数',optional:'选填',
   matched:'已确认任务、设置和起点相同，统计范围一致，没有重复计入子会话。',
   coverage:'只添加主文件尚未计入的独立子会话。每组最多 8 个文件，切换页面会清除数据。',
-  repeatedFile:'这份文件已计入，请选择另一份会话。',fileCount:'每组最多 8 个文件，含主会话。',
+  repeatedFile:'这份文件包含已计入的用量，请选择独立会话。',fileCount:'每组最多 8 个文件，含主会话。',
   timeInvalid:'请输入 0.001 到 31,536,000 之间的秒数，最多三位小数。',noMain:'请先打开主会话。',
   ready:'本地对比',fileLabel:'文件数',swapHint:'或将主会话拖入此处'
 });

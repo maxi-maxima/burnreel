@@ -17,13 +17,15 @@ self.onmessage = async ({data}) => {
       self.postMessage({error:'changedFile'});
       return;
     }
-    // Compare the nonblank lines the parser sees, including malformed ones.
-    // Removing padding and joining with LF always fits in the decoded file's original buffer.
+    // An identical opening through an ID-bearing, counted call proves shared usage
+    // even after an append. Without one, compare all nonblank lines as before.
     const comparison = data.compare ? new Uint8Array(buffer) : null;
-    let used = 0;
-    function appendLine(line) {
+    let used = 0, identified = false;
+    function appendLine(line, countedWithId) {
+      if (identified) return;
       if (used) comparison[used++] = 10;
       used += encoder.encodeInto(line,comparison.subarray(used)).written;
+      identified = countedWithId;
     }
     let session;
     try { session = parseLog(content, comparison ? appendLine : undefined); }

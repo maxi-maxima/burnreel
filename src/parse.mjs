@@ -70,6 +70,7 @@ function add(group, counts, line, key) {
   const call = {line, ...counts, action};
   group.calls.push(call);
   if (key) group.seen.set(key, call);
+  return true;
 }
 
 const hasUsage = value => value && (value.fresh || value.cached || value.output);
@@ -170,7 +171,7 @@ function readClaude(group, row, line) {
   if (key && !previous && group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');
   group.pending = previous?.action ?? action;
   if (previous) group.seen.delete(key);
-  add(group, counts, line, key);
+  return add(group, counts, line, key);
 }
 
 export function parseLog(text, onLine) {
@@ -190,10 +191,13 @@ export function parseLog(text, onLine) {
     }
     const trimmed = raw.trim();
     if (!trimmed) continue;
-    onLine?.(trimmed);
     nonempty++;
-    let row;
-    try { row = JSON.parse(trimmed); } catch { invalid++; continue; }
+    let row, countedId;
+    try { row = JSON.parse(trimmed); } catch {
+      invalid++;
+      onLine?.(trimmed,false);
+      continue;
+    }
     timedEnd = row?.timestamp != null;
     if (!timedEnd && nonempty === 1) badClock = true;
     if (timedEnd && !badClock) {
@@ -204,17 +208,18 @@ export function parseLog(text, onLine) {
     }
     const p = row?.payload;
     if (row?.type === 'assistant') {
-      readClaude(claude, row, line);
+      if (readClaude(claude, row, line)) countedId = row.message.id;
     } else if (row?.type === 'response_item' && typeof p?.type === 'string' && p.type.endsWith('_call')) {
       const category = p.type === 'function_call' ? actionFor(p.name, p.arguments)
         : p.type === 'custom_tool_call' && p.name === 'apply_patch' ? 'edit' : 'tool';
       for (const group of [records, snapshots]) group.pending = combine(group.pending, category);
     } else if (row?.type === 'token_usage_record') {
       const id = typeof p?.response_id === 'string' && p.response_id;
-      add(records, normalize(p?.usage), line, id);
+      if (add(records, normalize(p?.usage), line, id)) countedId = id;
     } else if (row?.type === 'event_msg' && p?.type === 'token_count') {
       snapshot(snapshots, p.info, line);
     }
+    onLine?.(trimmed,typeof countedId === 'string' && countedId.trim().length > 0);
   }
   if (!nonempty) throw new Error('EMPTY');
   if (claude.calls.length && (records.calls.length || snapshots.calls.length)) throw new Error('MIXED');
