@@ -1,15 +1,15 @@
-## BurnReel 0.6.4
+## BurnReel 0.6.5
 
-Download **burnreel-0.6.4.html**, verify it against **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.6.5.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Compare now catches older and newer copies of a growing session when they match from the start through the first counted call with a Codex response ID or Claude Code message ID. Counting both copies could reverse the result.
-- Use **Replace main** to load the newer main file. Without an identified call, BurnReel still compares entire files. Check other partial overlaps manually.
+- Live watch now alerts you when a late Claude Code reply fragment turns an earlier call into a usage spike.
+- A revised total can also change the median for the next five calls. BurnReel checks those calls for new spikes without repeating existing alerts.
 
 ### 中文
 
-1. 修复新旧副本重复计入、可能颠倒比较结果的问题。从开头到第一条带有 Codex 响应 ID 或 Claude Code 消息 ID 且已计入用量的记录，若两份文件逐行相同，比较页会拒绝重复导入。
-2. 更新主文件请点“更换主会话”。没有这类带 ID 的记录时仍比对整份文件，其他部分重叠的情况请手动核对。
+1. 修复实时提醒漏报。Claude Code 后续补齐回复时，如果较早的调用达到用量突增标准，页面会提醒你。
+2. 用量修正也可能改变后续 5 次调用的参考中位数。页面会复查这些调用，只提醒新出现的突增。
 
-下载 **burnreel-0.6.4.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.6.5.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
 [Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)

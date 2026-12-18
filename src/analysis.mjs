@@ -2,9 +2,11 @@ export const sizeOf = c => c.fresh + c.output + c.cached;
 export const share = c => c.cached / (c.fresh + c.cached || 1);
 export const percent = ratio => Math.round(ratio * 100) + '%';
 
+const SPIKE_WINDOW = 5;
+
 function isSpike(calls,i) {
   if (i < 3 || sizeOf(calls[i]) < 4096) return false;
-  const recent = calls.slice(Math.max(0,i-5),i).map(sizeOf).sort((a,b)=>a-b);
+  const recent = calls.slice(Math.max(0,i-SPIKE_WINDOW),i).map(sizeOf).sort((a,b)=>a-b);
   return sizeOf(calls[i]) >= recent[Math.floor((recent.length-1)/2)] + recent[Math.floor(recent.length/2)];
 }
 
@@ -23,7 +25,7 @@ export function watchSignals(previous,session,limit,visible = []) {
       return {kind:'spike',start:i,end:i,tokens:sizeOf(session.calls[i])};
     }
   }
-  // Appended rows can revise earlier calls. Recheck only alerts that were on screen.
+  // Refresh visible alerts without restoring earlier ones that fell off the list.
   const kept = visible.map(alert=>{
     if (alert.kind === 'budget') return budget(alert.limit);
     if (alert.kind === 'spike') return spike(alert.start);
@@ -31,9 +33,14 @@ export function watchSignals(previous,session,limit,visible = []) {
   }).filter(Boolean);
   const known = new Set(old.issues.map(x=>x.kind+x.start));
   const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(x.kind+x.start));
-  for (let i = Math.max(0, previous.calls.length-1); i < session.calls.length; i++) {
+  // A late fragment can change any call's total and the next five rolling medians.
+  let recheckThrough = -1;
+  for (let i = 0; i < session.calls.length; i++) {
+    const prior = previous.calls[i];
+    if (!prior || sizeOf(prior) !== sizeOf(session.calls[i])) recheckThrough = i + SPIKE_WINDOW;
+    if (i > recheckThrough) continue;
     const event = spike(i);
-    if (event && (i >= previous.calls.length || !isSpike(previous.calls,i))) events.push(event);
+    if (event && (!prior || !isSpike(previous.calls,i))) events.push(event);
   }
   const crossing = limit > 0 && old.totals.total < limit && budget(limit);
   if (crossing) events.push(crossing);

@@ -61,6 +61,29 @@ test('late fragments refresh live ranges and counts, then retract unsupported al
   assert.deepEqual(watchSignals(corrected,revised,9000,[]),kept);
 });
 
+const usage = (...totals) => make(...totals.map(n=>['model',n,0,0]));
+
+test('a late fragment can create an earlier spike without replaying a baseline spike', () => {
+  const before = usage(101,101,101,101,101,101,5000);
+  const after = usage(101,101,101,4200,101,101,5000);
+  const alerts = watchSignals(before,after,0);
+  assert.deepEqual(alerts,[{kind:'spike',start:3,end:3,tokens:4200}]);
+  assert.deepEqual(watchSignals(after,after,0,alerts),alerts);
+  assert.deepEqual(watchSignals(after,after,0),[]);
+  assert.deepEqual(watchSignals(after,before,0,alerts),[]);
+});
+
+test('a revised median can turn an unchanged call into a spike up to five calls later', () => {
+  for (const middle of [[3000,100],[3000,3000,100],[3000,3000,100,100]]) {
+    const before = usage(3000,...middle,4096,100,100);
+    const after = usage(100,...middle,4096,100,100);
+    const index = middle.length + 1;
+    const alerts = watchSignals(before,after,0);
+    assert.deepEqual(alerts,[{kind:'spike',start:index,end:index,tokens:4096}]);
+    assert.deepEqual(watchSignals(after,before,0,alerts),[]);
+  }
+});
+
 test('refreshing the six latest alerts never brings back baseline or evicted findings', () => {
   const drops = n => make(...Array(n).fill([['model',1000,4000,0],['model',4500,500,0]]).flat());
   const session = drops(9);

@@ -367,9 +367,28 @@ def watch_revisions():
     manual('\n'.join(rows))
     expect(page.locator('#total')).to_have_text('404')
     expect(alarms).to_be_hidden()
+    page.locator('#watchStop').click()
+
+    # A split reply can finish after several other calls have already been counted.
+    rows = [fragment(i, tool='Read') for i in range(1, 7)]
+    manual('\n'.join(rows))
+    expect(page.locator('#total')).to_have_text('606')
+    expect(alarms).to_be_hidden()
+    rows.append(fragment(4, 4199, 'Read'))
+    manual('\n'.join(rows))
+    expect(page.locator('#advice')).to_contain_text('#4 · 4,200 tokens')
+    expect(alarms).to_have_text('Usage spike · #4 · 4,200 tokens')
+    page.locator('#lang').click()
+    expect(alarms).to_have_text('用量突增 · #4 · 4,200 tokens')
+    check_fit()
+    alarms.get_by_role('button').press('Enter')
+    expect(page.locator('#number')).to_have_text('#4')
+    expect(page.locator('#location')).to_contain_text('第 7 行')
+    expect(page.locator('#bars [aria-pressed=true]')).to_be_focused()
+    page.locator('#lang').click()
     assert 'PRIVATE' not in page.content()
     page.locator('#watchStop').click()
-    print('PASS live revisions: cache conflict, growing waits, mixed tools, spike and limit retraction')
+    print('PASS live revisions: cache conflict, growing waits, mixed tools, late spike and retractions')
 
 
 def advice():
