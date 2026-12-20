@@ -230,6 +230,39 @@ def conflicting_responses():
     print('PASS conflicting replays block verdicts and rounds in either order, identical replays still compare')
 
 
+def split_requests():
+    def fragment(message, output, request=None):
+        row = dict(type='assistant', message=dict(id='PRIVATE-'+message,
+                   usage=dict(input_tokens=90, output_tokens=output)))
+        if request:
+            row['requestId'] = 'PRIVATE-'+request
+        return json.dumps(row)
+
+    first, last = fragment('a', 10), fragment('a', 30, 'r')
+    for rows in [(first, last), (last, first), (first, last, fragment('a', 10, 's'))]:
+        page.locator('#compareClear').click()
+        put('aPrimary', '\n'.join(rows))
+        ambiguous = len(rows) == 3
+        expect(page.locator('#aTotal')).to_have_text('320' if ambiguous else '120')
+        put('bPrimary', fragment('b', 60, 't'))
+        expect(page.locator('#bTotal')).to_have_text('150')
+        for key in ['aPass', 'bPass', 'matched']:
+            page.locator('#'+key).check()
+        if ambiguous:
+            expect(page.locator('#saveRound')).to_be_disabled()
+            for warning in ['conflicts', '冲突']:
+                expect(page.locator('#verdict')).to_contain_text(warning)
+                assert warning in download('compareReport')
+                page.locator('#lang').click()
+        else:
+            expect(page.locator('#saveRound')).to_be_enabled()
+            expect(page.locator('#verdict')).to_contain_text('Aegis used 30 fewer')
+            assert '20%' in download('compareReport')
+        assert 'PRIVATE' not in page.content()
+    page.locator('#compareClear').click()
+    print('PASS partial Claude request IDs and ambiguous comparisons')
+
+
 def watch():
     if args.url.startswith('file:'):
         # Chromium disables private filesystem fixtures on file URLs. Serve the
@@ -420,6 +453,7 @@ with sync_playwright() as p:
         duplicate_copies()
         growing_copies()
         conflicting_responses()
+        split_requests()
     if args.case in (None, 'watch'):
         watch()
         watch_revisions()

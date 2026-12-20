@@ -140,6 +140,11 @@ function snapshot(group, info, line) {
   }
 }
 
+const identifier = value => typeof value === 'string' && value.trim() ? value : '';
+
+// Only one named request and one missing ID can share a slot.
+const claudeSlots = requests => requests.size === 2 && requests.has('') ? 1 : requests.size;
+
 function readClaude(group, row, line) {
   const {message} = row;
   if (!message) return;
@@ -150,33 +155,63 @@ function readClaude(group, row, line) {
     }
   }
   const counts = normalize(message.usage, true);
-  const id = typeof message.id === 'string' && message.id;
-  const key = id && JSON.stringify([id, typeof row.requestId === 'string' ? row.requestId : '']);
-  const previous = key && group.seen.get(key);
   if (message.usage != null && !counts) group.invalid++;
-  if (previous) previous.action = combine(previous.action, action);
-  if (!hasUsage(counts)) {
-    // A tool-only fragment can arrive before or after its usage row.
-    if (key && !previous && action !== 'model') {
-      if (group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');
-      group.seen.set(key, {action});
-    }
-    return;
+  const id = identifier(message.id);
+  if (!hasUsage(counts) && (!id || action === 'model')) return;
+
+  // A numeric line key cannot collide with a message ID or another unnamed row.
+  const key = id || line;
+  const request = identifier(row.requestId);
+  let requests = group.seen.get(key);
+  if (!requests) {
+    requests = new Map();
+    group.seen.set(key, requests);
   }
-  if (previous?.line) {
+  let part = requests.get(request);
+  if (!part) {
+    const before = claudeSlots(requests);
+    part = {action:'model'};
+    requests.set(request, part);
+    group.slots += claudeSlots(requests) - before;
+    if (group.slots > MAX_CALLS) throw new Error('CALL_LIMIT');
+  }
+  part.action = combine(part.action, action);
+  if (!hasUsage(counts)) return;
+  if (part.usage) {
     group.duplicates++;
-    if (counts.output >= previous.output) Object.assign(previous, counts, {line});
+    if (counts.output >= part.usage.output) part.usage = {line,...counts};
     return;
   }
-  if (key && !previous && group.seen.size >= MAX_CALLS) throw new Error('CALL_LIMIT');
-  group.pending = previous?.action ?? action;
-  if (previous) group.seen.delete(key);
-  return add(group, counts, line, key);
+  part.usage = {line,...counts};
+  part.index = group.calls.length;
+  group.calls.push(part);
+  return true;
+}
+
+function finishClaude(group) {
+  // A second named request can arrive late. Resolve missing IDs only at EOF.
+  for (const requests of group.seen.values()) {
+    if (requests.size < 2 || !requests.has('')) continue;
+    if (requests.size > 2) {
+      group.conflicts++;
+      continue;
+    }
+    // Keep the first usage position, even if a later row wins on output.
+    let [a,b] = requests.values();
+    if (!a.usage || (b.usage && b.index < a.index)) [a,b] = [b,a];
+    a.action = combine(a.action,b.action);
+    if (!b.usage) continue;
+    group.duplicates++;
+    group.calls[b.index] = null;
+    if (b.usage.output > a.usage.output ||
+        (b.usage.output === a.usage.output && b.usage.line > a.usage.line)) a.usage = b.usage;
+  }
+  group.calls = group.calls.filter(Boolean).map(({usage,action}) => ({...usage,action}));
 }
 
 export function parseLog(text, onLine) {
   if (text.length > 64 * MiB || encoder.encode(text).length > 64 * MiB) throw new Error('SIZE_LIMIT');
-  const records = stream(), snapshots = stream(), claude = stream();
+  const records = stream(), snapshots = stream(), claude = {...stream(), slots:0};
   let invalid = 0, line = 0, nonempty = 0;
   let firstTime, lastTime, badClock = false, timedEnd = false;
   // Walking delimiters avoids allocating one array entry per newline in large files.
@@ -222,6 +257,7 @@ export function parseLog(text, onLine) {
     onLine?.(trimmed,typeof countedId === 'string' && countedId.trim().length > 0);
   }
   if (!nonempty) throw new Error('EMPTY');
+  if (claude.calls.length) finishClaude(claude);
   if (claude.calls.length && (records.calls.length || snapshots.calls.length)) throw new Error('MIXED');
   const chosen = records.calls.length ? records : claude.calls.length ? claude : snapshots;
   if (!chosen.calls.length) throw new Error('UNSUPPORTED');

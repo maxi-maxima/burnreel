@@ -1,15 +1,15 @@
-## BurnReel 0.6.5
+## BurnReel 0.6.6
 
-Download **burnreel-0.6.5.html**, verify it against **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.6.6.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Live watch now alerts you when a late Claude Code reply fragment turns an earlier call into a usage spike.
-- A revised total can also change the median for the next five calls. BurnReel checks those calls for new spikes without repeating existing alerts.
+- Fixed double counting when only some fragments of a Claude Code reply include its request ID. With one request ID for the message, BurnReel now counts the reply once and combines tool evidence from all fragments.
+- If a message has several request IDs and a fragment with no request ID, BurnReel keeps the groups separate. The total may be high, so a conflict warning blocks the verdict and round recording.
 
 ### 中文
 
-1. 修复实时提醒漏报。Claude Code 后续补齐回复时，如果较早的调用达到用量突增标准，页面会提醒你。
-2. 用量修正也可能改变后续 5 次调用的参考中位数。页面会复查这些调用，只提醒新出现的突增。
+1. 修复 Claude Code 拆分回复重复计数。同一消息只有一个请求 ID 时，即使部分片段缺少该 ID，也只计一次用量，并合并各段的工具信息。
+2. 同一消息有多个不同请求 ID，另有片段缺少请求 ID 时，程序会分开统计。此时总量可能偏高，页面会提示计数冲突，暂停判胜和记录本轮。
 
-下载 **burnreel-0.6.5.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.6.6.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
 [Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)

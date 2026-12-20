@@ -49,6 +49,51 @@ test('Claude tools preceding or following usage survive blank and zero fragments
   assert.equal(analyze(m).issues.length,1);
 });
 
+test('Claude split replies keep one call when only some fragments have a request ID', () => {
+  const named = fragment('PRIVATE','Wait',u(90,10));
+  for (const requestId of [undefined,null,'',' \t']) {
+    const missing = {...fragment('PRIVATE','Read',u(90,30)),requestId};
+    for (const [first,last,line] of [[named,missing,3],[missing,named,1]]) {
+      const s = read(first,fragment('other',null,u(10)),last);
+      assert.deepEqual(s.calls,[
+        {line,fresh:90,cached:0,output:30,action:'mixed'},
+        {line:2,fresh:10,cached:0,output:1,action:'model'}
+      ]);
+      assert.equal(s.diagnostics.duplicates,1);
+      assert.equal(s.diagnostics.conflicts,0);
+      assert.doesNotMatch(JSON.stringify(s)+markdown(s,'zh'),/PRIVATE/);
+    }
+  }
+  const noId = (name,usage) => ({...fragment('PRIVATE',name,usage),requestId:undefined});
+  const tie = read(named,noId('Wait',u(100,10)),named,noId(null,zero));
+  assert.deepEqual(tie.calls,[{line:3,fresh:90,cached:0,output:10,action:'wait'}]);
+  assert.equal(tie.diagnostics.duplicates,2);
+  for (const rows of [[noId('Read'),named],[named,noId('Read',zero)],
+      [fragment('PRIVATE','Wait'),noId('Read',u(90,10))]]) {
+    assert.equal(read(...rows).calls[0].action,'mixed');
+  }
+});
+
+test('Claude request matching never guesses between distinct requests or unnamed messages', () => {
+  const a = fragment('PRIVATE','Wait',u(90,10));
+  const b = {...a,requestId:'PRIVATE-b'};
+  const missing = {...a,requestId:undefined};
+  const separate = read(a,b,a,b);
+  assert.equal(separate.calls.length,2);
+  assert.equal(separate.diagnostics.conflicts,0);
+  for (const rows of [[a,b,missing],[missing,a,b],[a,missing,b]]) {
+    const s = read(...rows,missing);
+    assert.equal(s.diagnostics.conflicts,1);
+    assert.equal(s.calls.length,3);
+    assert.match(markdown(s,'en'),/Counter conflicts × 1/);
+    assert.doesNotMatch(JSON.stringify(s)+markdown(s,'zh'),/PRIVATE/);
+  }
+  for (const id of [undefined,'','   ']) {
+    const row = fragment(id,null,u(90,10));
+    assert.equal(read(row,row).calls.length,2);
+  }
+});
+
 test('empty last counts use totals and an oversized last count cannot exceed a measured delta', () => {
   for (const value of [zero,u(100)]) {
     const s = read(snap(u(100)), snap(u(130,2),value), snap(u(160,3)));
