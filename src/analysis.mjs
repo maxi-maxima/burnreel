@@ -10,6 +10,22 @@ function isSpike(calls,i) {
   return sizeOf(calls[i]) >= recent[Math.floor((recent.length-1)/2)] + recent[Math.floor(recent.length/2)];
 }
 
+// A second Claude request can split a previously merged reply in the middle of the file.
+// Follow the group that supplied the counts if it splits, otherwise keep its first position.
+function splitPositions(previous,session) {
+  if (!previous.usageSlots || previous.diagnostics.conflicts === session.diagnostics.conflicts) return;
+  let next = 0;
+  const positions = previous.usageSlots.map((_,i) => session.usageSlots?.[i] === null ? null : next++);
+  const forward = [], back = [];
+  previous.usageSlots.forEach((used,i) => {
+    if (used === null) return;
+    const position = positions[used] ?? positions[i];
+    back[position] = forward.length;
+    forward.push(position);
+  });
+  return {forward,back};
+}
+
 export function watchSignals(previous,session,limit,visible = []) {
   if (!previous || previous.source !== session.source || previous.provider !== session.provider) return [];
   const old = previous.calls.length ? analyze(previous) : {issues:[],totals:{total:0}};
@@ -25,22 +41,30 @@ export function watchSignals(previous,session,limit,visible = []) {
       return {kind:'spike',start:i,end:i,tokens:sizeOf(session.calls[i])};
     }
   }
+  const moved = splitPositions(previous,session);
+  const current = i => moved ? moved.forward[i] : i;
+  // A wait can grow from the same start. A cache drop needs the same adjacent pair.
+  const key = (kind,start,end) => kind + start + (kind === 'cache' ? '-' + end : '');
+  const oldKey = x => key(x.kind,current(x.start),current(x.end));
+  const newKey = x => key(x.kind,x.start,x.end);
   // Refresh visible alerts without restoring earlier ones that fell off the list.
   const kept = visible.map(alert=>{
     if (alert.kind === 'budget') return budget(alert.limit);
-    if (alert.kind === 'spike') return spike(alert.start);
-    return now.issues.find(x=>x.kind === alert.kind && x.start === alert.start);
+    if (alert.kind === 'spike') return spike(current(alert.start));
+    const id = oldKey(alert);
+    return now.issues.find(x=>newKey(x) === id);
   }).filter(Boolean);
-  const known = new Set(old.issues.map(x=>x.kind+x.start));
-  const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(x.kind+x.start));
+  const known = new Set(old.issues.map(oldKey));
+  const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(newKey(x)));
   // A late fragment can change any call's total and the next five rolling medians.
   let recheckThrough = -1;
   for (let i = 0; i < session.calls.length; i++) {
-    const prior = previous.calls[i];
-    if (!prior || sizeOf(prior) !== sizeOf(session.calls[i])) recheckThrough = i + SPIKE_WINDOW;
+    const j = moved ? moved.back[i] : i;
+    const prior = previous.calls[j];
+    if (j !== i || !prior || sizeOf(prior) !== sizeOf(session.calls[i])) recheckThrough = i + SPIKE_WINDOW;
     if (i > recheckThrough) continue;
     const event = spike(i);
-    if (event && (!prior || !isSpike(previous.calls,i))) events.push(event);
+    if (event && (!prior || !isSpike(previous.calls,j))) events.push(event);
   }
   const crossing = limit > 0 && old.totals.total < limit && budget(limit);
   if (crossing) events.push(crossing);

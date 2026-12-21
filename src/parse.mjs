@@ -204,7 +204,15 @@ function finishClaude(group) {
     group.duplicates++;
     group.calls[b.index] = null;
     if (b.usage.output > a.usage.output ||
-        (b.usage.output === a.usage.output && b.usage.line > a.usage.line)) a.usage = b.usage;
+        (b.usage.output === a.usage.output && b.usage.line > a.usage.line)) {
+      a.usage = b.usage;
+      a.usedIndex = b.index;
+    }
+  }
+  // Pre-merge positions survive appends even when the displayed usage line changes.
+  // Keep only numeric positions for live alignment, with null for a hidden fragment.
+  if (group.calls.includes(null)) {
+    group.usageSlots = group.calls.map(part => part && (part.usedIndex ?? part.index));
   }
   group.calls = group.calls.filter(Boolean).map(({usage,action}) => ({...usage,action}));
 }
@@ -267,6 +275,7 @@ export function parseLog(text, onLine) {
     source: chosen === claude ? 'messages' : chosen === records ? 'records' : 'snapshots',
     elapsedMs: timedEnd && !badClock && lastTime > firstTime ? lastTime - firstTime : null,
     calls,
+    ...(chosen.usageSlots && {usageSlots:chosen.usageSlots}),
     diagnostics: {
       invalid: invalid + chosen.invalid + (chosen === snapshots ? records.invalid : 0),
       duplicates, resets, conflicts: chosen.conflicts,

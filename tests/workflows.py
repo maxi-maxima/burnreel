@@ -424,6 +424,40 @@ def watch_revisions():
     print('PASS live revisions: cache conflict, growing waits, mixed tools, late spike and retractions')
 
 
+def watch_split_requests():
+    def part(i, n=100, request=None):
+        return json.dumps(dict(type='assistant', requestId=request, message=dict(
+            id=f'PRIVATE{i}', usage=dict(input_tokens=n, output_tokens=0))))
+
+    page.set_viewport_size({'width':320,'height':750})
+    page.locator('#budget').fill('')
+    alarms = page.locator('#alarms')
+    rows = [part(1), part(1, request='PRIVATE-r'), part(2), part(3), part(4, 4200)]
+    manual('\n'.join(rows))
+    expect(page.locator('#total')).to_have_text('4,500')
+    expect(alarms).to_be_hidden()
+    rows.append(part(1, request='PRIVATE-s'))
+    manual('\n'.join(rows))
+    expect(page.locator('#total')).to_have_text('4,700')
+    expect(page.locator('#warnings')).to_contain_text('Counter conflicts')
+    expect(page.locator('#advice')).to_contain_text('#5 · 4,200 tokens')
+    expect(alarms).to_be_hidden()
+    rows.append(part(5, 5300))
+    manual('\n'.join(rows))
+    expect(alarms).to_have_text('Usage spike · #7 · 5,300 tokens')
+    check_fit()
+    page.locator('#lang').click()
+    expect(alarms).to_have_text('用量突增 · #7 · 5,300 tokens')
+    alarms.get_by_role('button').press('Enter')
+    expect(page.locator('#location')).to_contain_text('第 7 行')
+    expect(page.locator('#bars [aria-pressed=true]')).to_be_focused()
+    check_fit()
+    assert 'PRIVATE' not in page.content()
+    page.locator('#lang').click()
+    page.locator('#watchStop').click()
+    print('PASS split Claude requests keep baseline alerts quiet and new spikes selectable')
+
+
 def advice():
     page.locator('#sessionMode').click()
     put('file','\n'.join(record(i,wait=True) for i in range(3)))
@@ -457,6 +491,7 @@ with sync_playwright() as p:
     if args.case in (None, 'watch'):
         watch()
         watch_revisions()
+        watch_split_requests()
     if args.case in (None, 'advice'):
         advice()
     assert not errors and not requests, (errors, requests)
