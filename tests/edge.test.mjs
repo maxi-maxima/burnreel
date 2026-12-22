@@ -14,6 +14,22 @@ const fragment = (id, name, usage) => ({type:'assistant', requestId:'x', message
   content:name ? [{type:'tool_use',name}] : []}});
 const ids = ['a','b','c'];
 
+test('blank Codex response IDs cannot suppress calls or create replay conflicts', () => {
+  for (const id of [undefined,null,'',' ','\t','\u3000',' \t\u00a0']) {
+    const first = raw(id,cached(90,10,20));
+    const s = read(first,first,raw(id,cached(110,10,20)));
+    assert.deepEqual(s.calls.map(c=>c.line),[1,2,3]);
+    assert.equal(s.diagnostics.duplicates,0);
+    assert.equal(s.diagnostics.conflicts,0);
+    assert.match(markdown(s,'en'),/Total 320 tokens/);
+    assert.match(markdown(s,'zh'),/总计 320 tokens/);
+  }
+  // Nonblank IDs are opaque. Only an exact match identifies a replay.
+  const named = read(raw('a'),raw(' a '),raw(' a '));
+  assert.deepEqual(named.calls.map(c=>c.line),[1,2]);
+  assert.equal(named.diagnostics.duplicates,1);
+});
+
 test('Codex replays report conflicting counters without replacing or recounting the first response', () => {
   const first = raw('PRIVATE',cached(90,10,30));
   for (const other of [cached(190,10,30), cached(90,11,30), cached(89,11,30), cached(90,10,31)]) {

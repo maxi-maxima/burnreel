@@ -257,7 +257,7 @@ export function parseLog(text, onLine) {
         : p.type === 'custom_tool_call' && p.name === 'apply_patch' ? 'edit' : 'tool';
       for (const group of [records, snapshots]) group.pending = combine(group.pending, category);
     } else if (row?.type === 'token_usage_record') {
-      const id = typeof p?.response_id === 'string' && p.response_id;
+      const id = identifier(p?.response_id);
       if (add(records, normalize(p?.usage), line, id)) countedId = id;
     } else if (row?.type === 'event_msg' && p?.type === 'token_count') {
       snapshot(snapshots, p.info, line);

@@ -208,6 +208,21 @@ def growing_copies():
     print('PASS growing copies, split replies, batch rejection, keyboard recovery and replacement')
 
 
+def blank_response_ids():
+    page.locator('#compareClear').click()
+    rows = [record('', 100, ' \t'), record('', 100, ' \t', wait=True)]
+    put('aPrimary', '\n'.join(rows))
+    expect(page.locator('#aTotal')).to_have_text('200')
+    put('bPrimary', record(1, 150))
+    expect(page.locator('#bTotal')).to_have_text('150')
+    for key in ['aPass', 'bPass', 'matched']:
+        page.locator('#'+key).check()
+    expect(page.locator('#verdict')).to_contain_text('Superpowers used 50 fewer')
+    assert 'Superpowers used 50 fewer' in download('compareReport')
+    page.locator('#compareClear').click()
+    print('PASS blank Codex response IDs keep both calls in the comparison and report')
+
+
 def conflicting_responses():
     for first, replay in [(100, 200), (200, 100), (100, 100)]:
         page.locator('#compareClear').click()
@@ -486,6 +501,7 @@ with sync_playwright() as p:
         compare(10000)
         duplicate_copies()
         growing_copies()
+        blank_response_ids()
         conflicting_responses()
         split_requests()
     if args.case in (None, 'watch'):

@@ -1,15 +1,15 @@
-## BurnReel 0.6.7
+## BurnReel 0.6.8
 
-Download **burnreel-0.6.7.html**, verify it against **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.6.8.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Fixed duplicate Live watch alerts when a late Claude Code request splits a previously grouped reply. A change in call number alone no longer triggers another usage spike, repeated wait or cache drop alert.
-- Existing alerts follow the updated call numbers. New events still trigger alerts, and ambiguous counts still show a conflict warning.
+- Fixed undercounting when multiple Codex usage records have response IDs made up of spaces, tabs or other whitespace. Two 100-token calls now total 200 tokens. This can change which run wins a comparison or when a live alert appears.
+- If you compared files with blank IDs, reopen them and export fresh reports. Nonblank IDs still require an exact match to count as a replay.
 
 ### 中文
 
-1. 修复实时跟踪中的重复提醒。Claude Code 后续写入的请求信息可能让一条回复拆成多次调用。已有的用量突增、连续等待或缓存占比下降，不会再因为调用编号改变而重复提醒。
-2. 页面上已有的提醒会跟随新的调用编号。新事件仍会触发提醒，用量归属有歧义时仍会提示计数冲突。
+1. 修复 Codex 响应 ID 只有空格、制表符等空白字符时的漏计。两次各 100 Token 的调用现在合计 200 Token。这会影响用量对比和实时提醒。
+2. 如果之前对比过含这类空白 ID 的文件，请重新导入并导出报告。有内容的 ID 仍按原值完全匹配去重。
 
-下载 **burnreel-0.6.7.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.6.8.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
 [Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)
