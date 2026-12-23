@@ -26,7 +26,7 @@ function splitPositions(previous,session) {
   return {forward,back};
 }
 
-export function watchSignals(previous,session,limit,visible = []) {
+export function watchSignals(previous,session,limit,visible = [],onRefresh) {
   if (!previous || previous.source !== session.source || previous.provider !== session.provider) return [];
   const old = previous.calls.length ? analyze(previous) : {issues:[],totals:{total:0}};
   const now = analyze(session);
@@ -48,11 +48,16 @@ export function watchSignals(previous,session,limit,visible = []) {
   const oldKey = x => key(x.kind,current(x.start),current(x.end));
   const newKey = x => key(x.kind,x.start,x.end);
   // Refresh visible alerts without restoring earlier ones that fell off the list.
-  const kept = visible.map(alert=>{
+  function refresh(alert) {
     if (alert.kind === 'budget') return budget(alert.limit);
     if (alert.kind === 'spike') return spike(current(alert.start));
     const id = oldKey(alert);
     return now.issues.find(x=>newKey(x) === id);
+  }
+  const kept = visible.map(alert=>{
+    const updated = refresh(alert);
+    if (updated) onRefresh?.(alert,updated);
+    return updated;
   }).filter(Boolean);
   const known = new Set(old.issues.map(oldKey));
   const events = now.issues.filter(x=>x.kind !== 'peak' && !known.has(newKey(x)));

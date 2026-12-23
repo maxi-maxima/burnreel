@@ -311,9 +311,38 @@ def watch():
     expect(page.locator('#alarms')).to_contain_text('Repeated waits')
     expect(page.locator('#alarms')).to_contain_text('400')
     assert 'PRIVATE' not in page.content()
-    page.evaluate('s=>window.setSample(s)',growth+'\n'+record(4,5000))
+    page.set_viewport_size({'width':320,'height':750})
+    page.locator('#budget').focus()
+    page.keyboard.press('Tab')
+    wait = page.locator('#alarms').get_by_text('Repeated waits')
+    expect(wait).to_be_focused()
+    extended = growth+'\n'+record(4,5000,wait=True)
+    page.evaluate('s=>window.setSample(s)',extended)
     expect(page.locator('#total')).to_have_text('5,600',timeout=11000)
-    expect(page.locator('#alarms')).to_contain_text('5,000')
+    expect(wait).to_contain_text('#2-5')
+    expect(wait).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(page.locator('#number')).to_have_text('#5')
+    page.locator('#lang').click()
+    spike = page.locator('#alarms').get_by_text('用量突增')
+    expect(spike).to_contain_text('5,000')
+    spike.focus()
+    edits = spike.evaluate_handle("""button => {
+        const changes = {count:0};
+        const observer = new MutationObserver(() => changes.count++);
+        observer.observe(button, {childList:true, subtree:true, characterData:true});
+        return changes;
+    }""")
+    page.evaluate('s=>window.setSample(s)',extended+'\n'+record(5))
+    expect(page.locator('#total')).to_have_text('5,750',timeout=11000)
+    expect(spike).to_be_focused()
+    assert edits.evaluate('changes => changes.count') == 0
+    check_fit()
+    page.keyboard.press('Enter')
+    expect(page.locator('#number')).to_have_text('#5')
+    expect(page.locator('#location')).to_contain_text('第 9 行')
+    expect(page.locator('#bars [aria-pressed=true]')).to_be_focused()
+    page.locator('#lang').click()
     page.locator('#watchStop').click()
     expect(page.locator('#watchState')).to_contain_text('Stopped')
     page.evaluate("() => { window.showOpenFilePicker=()=>new Promise(r=>window.finishPick=r) }")
@@ -470,7 +499,24 @@ def watch_split_requests():
     assert 'PRIVATE' not in page.content()
     page.locator('#lang').click()
     page.locator('#watchStop').click()
-    print('PASS split Claude requests keep baseline alerts quiet and new spikes selectable')
+
+    # The existing spike moves from #6 to #8. A different spike takes its old number.
+    rows = [part(i) for i in range(1,6)]
+    manual('\n'.join(rows))
+    expect(page.locator('#total')).to_have_text('500')
+    rows.extend([part(6,4200), part(7), part(6,5000,'PRIVATE-r')])
+    manual('\n'.join(rows))
+    expect(alarms).to_have_text('Usage spike · #6 · 5,000 tokens')
+    original = alarms.get_by_role('button').element_handle()
+    rows.append(part(6,request='PRIVATE-s'))
+    manual('\n'.join(rows))
+    expect(alarms.get_by_role('button')).to_have_text([
+        'Usage spike · #8 · 5,000 tokens', 'Usage spike · #6 · 4,200 tokens'])
+    original.press('Enter')
+    expect(page.locator('#number')).to_have_text('#8')
+    expect(page.locator('#location')).to_contain_text('Line 8')
+    page.locator('#watchStop').click()
+    print('PASS split Claude requests keep baseline alerts quiet and moved spikes selectable')
 
 
 def advice():

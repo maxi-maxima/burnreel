@@ -27,6 +27,7 @@ Object.assign(ui.zh,{
 
 let watchEpoch = 0, timer, watchState = 'watchIdle', observed, alarms = [];
 let pickerActive = false;
+const alarmNodes = new WeakMap();
 
 function renderWatch() {
   const supported = typeof window.showOpenFilePicker === 'function';
@@ -34,25 +35,39 @@ function renderWatch() {
   $('watchStop').disabled = !observed && !pickerActive && watchState !== 'loading';
   $('manual').disabled = pickerActive || watchState === 'loading';
   $('budget').placeholder = t('limitHint');
-  $('watchState').textContent = t(watchState);
+  const status = $('watchState');
+  if (status.textContent !== t(watchState)) status.textContent = t(watchState);
   $('watchHelp').textContent = (!supported ? t('unsupportedPicker')+' ' : '') +
     t('watchHelp') + (!$('budget').validity.valid ? ' '+t('invalidBudget') : '');
+  renderAlarms();
+}
+
+function renderAlarms() {
   const area = $('alarms');
-  area.hidden = !alarms.length;
-  area.replaceChildren();
+  const stale = new Set(area.children);
+  area.toggleAttribute('hidden',!alarms.length);
+  // Surviving alerts stay in order. Moving a focused button would blur it.
   for (const info of alarms) {
-    if (info.kind === 'budget') {
-      area.append(node('p',t('budgetReached')+' · '+fmt(info.limit)+' · '+fmt(info.tokens)+' tokens'));
+    const budget = info.kind === 'budget';
+    const item = alarmNodes.get(info) ?? node(budget ? 'p' : 'button');
+    let label;
+    if (budget) {
+      label = t('budgetReached')+' · '+fmt(info.limit)+' · '+fmt(info.tokens)+' tokens';
     } else {
       const d = describe(info,data.calls,lang);
-      const button = node('button',d.title+' · '+d.span+' · '+d.detail);
-      button.onclick = () => {
+      label = d.title+' · '+d.span+' · '+d.detail;
+      item.onclick = () => {
         select(info.end,info,true);
         $('inspect').scrollIntoView({block:'nearest'});
       };
-      area.append(button);
+    }
+    if (item.textContent !== label) item.textContent = label;
+    if (!stale.delete(item)) {
+      alarmNodes.set(info,item);
+      area.append(item);
     }
   }
+  for (const item of stale) item.remove();
 }
 
 function stopWatch(state = 'watchStopped') {
@@ -84,7 +99,9 @@ async function updateObserved(file,epoch) {
   }
   const threshold = $('budget');
   const baseline = hadBaseline && !last ? {...session,calls:[]} : last;
-  alarms = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0,alarms);
+  // Follow the same alert even if a late reply changes its call number.
+  alarms = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0,alarms,
+    (prior,next) => alarmNodes.set(next,alarmNodes.get(prior)));
   watchState = pickerActive ? 'watching' : 'manualReady';
   show(session);
 }
