@@ -51,7 +51,8 @@ const mobile = matchMedia('(max-width: 680px)');
 const medium = matchMedia('(max-width: 980px)');
 const capacity = () => mobile.matches ? 10 : medium.matches ? 22 : 36;
 let lang = navigator.language.startsWith('zh') ? 'zh' : 'en';
-let data, summary, selected, activeIssue, visibleIssues, task, errorCode, exclude;
+let data, summary, selected, inspecting, activeIssue, visibleIssues, task, errorCode, exclude;
+const focusedBar = () => $('bars').querySelector('button:focus');
 const t = key => ui[lang][key];
 
 function node(tag, text, cls) {
@@ -61,14 +62,28 @@ function node(tag, text, cls) {
   return el;
 }
 
-function show(session, error = '') {
+function issueAt(index, kind) {
+  const covers = i => i.start <= index && index <= i.end;
+  const source = kind === 'spike' ? alarms : summary.issues;
+  return (kind && source.find(i => i.kind === kind && covers(i))) || summary.issues.find(covers);
+}
+
+function show(session, error = '', previous) {
   data = session;
   summary = analyze(data);
   errorCode = error;
-  visibleIssues = 5;
-  selected = summary.peak;
-  activeIssue = summary.issues[0];
-  exclude = false;
+  if (!previous) {
+    visibleIssues = 5;
+    inspecting = exclude = false;
+  }
+  if (previous && (inspecting || focusedBar())) {
+    // Follow the inspected call, even if a late Claude reply changes its number and line.
+    selected = splitPositions(previous, session)?.forward[selected] ?? selected;
+    activeIssue = issueAt(selected, activeIssue?.kind);
+  } else {
+    selected = summary.peak;
+    activeIssue = summary.issues[0];
+  }
   $('results').hidden = false;
   $('loading').hidden = true;
   render();
@@ -102,11 +117,11 @@ function render() {
     };
     return button;
   }));
-  renderPlot();
+  renderPlot(focusedBar());
   inspect();
 }
 
-function renderPlot() {
+function renderPlot(held = null) {
   if (!data) return;
   const {calls} = data;
   const count = capacity(), [start, end] = pageFor(calls.length, selected, count);
@@ -125,9 +140,13 @@ function renderPlot() {
   $('exclude').setAttribute('aria-pressed', exclude);
   const bars = $('bars');
   bars.setAttribute('aria-label', t('timeline'));
-  bars.replaceChildren();
+  // Rebuild around the focused button. Removing or moving it would break keyboard navigation.
+  if (held) {
+    for (const bar of [...bars.children]) if (bar !== held) bar.remove();
+    held.replaceChildren();
+  } else bars.replaceChildren();
   for (let i = start; i < end; i++) {
-    const c = calls[i], button = node('button');
+    const c = calls[i], button = i === selected && held ? held : node('button');
     button.title = '#' + (i + 1) + ' · ' + fmt(value(c)) + ' tokens';
     button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', i === selected);
@@ -142,7 +161,7 @@ function renderPlot() {
     if (end < 100 && (i === selected || ((i === start || (i + 1) % (mobile.matches ? 2 : 4) === 0) && Math.abs(i-selected) > 1)))
       button.append(node('span', i === selected ? '#' + (i+1) : i+1));
     button.onclick = () => select(i, undefined, true);
-    bars.append(button);
+    if (button !== held) bars.insertBefore(button, i < selected ? held : null);
   }
   const current = '#' + (selected + 1) + ' · ' + fmt(value(calls[selected])) + ' tokens';
   $('hint').textContent = current + (mobile.matches ? '' : '     ' + t('hint'));
@@ -199,8 +218,9 @@ function inspect() {
 }
 
 function select(index, issue, focusBar) {
+  inspecting = true;
   selected = Math.max(0, Math.min(data.calls.length - 1, index));
-  activeIssue = issue ?? summary.issues.find(i => i.start <= selected && selected <= i.end);
+  activeIssue = issue ?? issueAt(selected);
   renderPlot();
   inspect();
   if (focusBar) $('bars').querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -303,4 +323,4 @@ document.ondrop = event => {
   $('drop').hidden = true;
   if (mode === 'session' && event.dataTransfer.files.length) openFiles(event.dataTransfer.files);
 };
-for (const query of [mobile, medium]) query.onchange = renderPlot;
+for (const query of [mobile, medium]) query.onchange = () => renderPlot(focusedBar());

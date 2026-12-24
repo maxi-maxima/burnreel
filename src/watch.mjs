@@ -103,7 +103,7 @@ async function updateObserved(file,epoch) {
   alarms = watchSignals(baseline,session,threshold.validity.valid ? threshold.valueAsNumber : 0,alarms,
     (prior,next) => alarmNodes.set(next,alarmNodes.get(prior)));
   watchState = pickerActive ? 'watching' : 'manualReady';
-  show(session);
+  show(session,'',last);
 }
 
 async function poll(handle,epoch) {

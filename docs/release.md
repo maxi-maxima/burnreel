@@ -1,15 +1,15 @@
-## BurnReel 0.6.9
+## BurnReel 0.6.10
 
-Download **burnreel-0.6.9.html**, verify it against **SHA256SUMS.txt** and open it offline.
+Download **burnreel-0.6.10.html**, verify it against **SHA256SUMS.txt** and open it offline.
 
-- Live alerts now keep keyboard focus during automatic refreshes while the alert remains visible. You can press Enter without tabbing back to it.
-- If a run of waits grows or a late Claude Code reply shifts the call numbers, Enter takes you to the updated call.
+- Live watch keeps the call you select and your cache filter as the file grows. If a chart bar has keyboard focus, you can keep using the arrow keys after a refresh.
+- If a late Claude Code reply changes the call number, the chart follows the same call and updates its line and token count. Until you choose a call or focus the chart, the largest call stays selected.
 
 ### 中文
 
-1. 实时跟踪自动刷新后，只要当前提醒还在，键盘焦点就会留在原按钮上。可直接按回车查看详情，无需再按 Tab 找回提醒。
-2. 如果等待次数增加，或 Claude Code 后续补齐回复片段导致调用编号变化，按回车会定位到更新后的调用。
+1. 实时跟踪时，文件增长后仍会保留选中的调用和“排除缓存读取”设置。焦点在图表柱子上时，刷新后可以直接用方向键继续查看。
+2. 如果 Claude Code 后续补齐回复片段导致编号变化，图表会跟随原来的调用，更新行号和用量。还没有选择调用或将焦点移到图表时，默认显示用量最高的调用。
 
-下载 **burnreel-0.6.9.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
+下载 **burnreel-0.6.10.html**，对照 **SHA256SUMS.txt** 校验后即可离线打开。
 
 [Try the demo · 在线示例](https://maxi-maxima.github.io/burnreel/) · [中文说明](https://github.com/maxi-maxima/burnreel/blob/main/README.zh-CN.md)
